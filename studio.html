@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Culling Studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<script src="config.js"></script>
+
+<base target="_top">
+<meta charset="utf-8">
+<style>
+:root{--bg:#0d0f13;--pan:#151920;--pan2:#1c212a;--line:#2a313c;--tx:#e9ecf1;--mut:#8d96a5;--gold:#f6b500;--ok:#22c55e;--bad:#ef4444;--acc:#8aa4ff;--ts:170px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,select,input,textarea{font:inherit;color:var(--tx)}
+button{cursor:pointer;border:1px solid var(--line);background:var(--pan2);border-radius:8px;padding:7px 12px;white-space:nowrap}
+button:hover{border-color:#3d4654}
+button.pri{background:var(--acc);border-color:var(--acc);color:#0b0d12;font-weight:600}
+button.ghost{background:transparent}
+button.danger{color:#ffb4b4;border-color:#5a2a2a}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{background:var(--pan2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--acc)}
+.hidden{display:none!important}
+.mut{color:var(--mut)}
+.sp{flex:1}
+.screen{min-height:100%}
+.bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;background:rgba(13,15,19,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.ttl{display:flex;flex-direction:column;min-width:0;margin-right:6px}
+.ttl b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40vw}
+.ttl span{font-size:12px}
+#stats{font-size:12.5px}
+/* login */
+#login{display:flex;align-items:center;justify-content:center;min-height:100vh}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:26px;width:min(360px,92vw)}
+.card h2{margin:0 0 4px}
+.card input{width:100%;margin:14px 0 10px;font-size:18px;letter-spacing:4px;text-align:center}
+.card button{width:100%}
+.err{color:#ff9a9a;font-size:13px;min-height:18px;white-space:pre-line}
+.srows{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.srow{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr) 90px 34px;gap:8px;align-items:center}
+.srow input{width:100%}
+.srow button{padding:6px 0}
+.shead{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr) 90px 34px;gap:8px;font-size:12px;color:var(--mut)}
+.stbl{display:flex;flex-direction:column;gap:6px;margin:4px 0 12px}
+.stbl .sr{display:grid;grid-template-columns:minmax(0,1.4fr) 110px 100px;gap:8px;align-items:center}
+.stbl .sr input{width:100%}
+.req{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#2a2312;border:1px solid #5b4a1f;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:13px}
+.req span{flex:1;min-width:200px}
+.bdg{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:#f6b500;color:#1a1408;font-size:11.5px;font-weight:700;text-align:center}
+.rh{grid-column:1/-1;font-weight:600;font-size:13px;margin:8px 0 0;color:var(--tx)}
+@media (max-width:760px){.srow,.shead{grid-template-columns:minmax(0,1fr) 80px 34px}.srow .sUrl{grid-column:1/-1;grid-row:2}.shead span:nth-child(2){display:none}.stbl .sr{grid-template-columns:minmax(0,1fr) 90px 80px}}
+/* projects */
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;padding:16px}
+.pc{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer}
+.pc:hover{border-color:#3d4654}
+.pc h3{margin:0 0 2px;font-size:15px}
+.pc .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.tag{font-size:11.5px;padding:2px 8px;border-radius:99px;background:var(--pan2);border:1px solid var(--line);color:var(--mut)}
+.tag.ok{color:#9be7b4;border-color:#1f5134}
+.empty{padding:50px 20px;text-align:center;color:var(--mut)}
+/* filters */
+.fbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--pan)}
+.chip{padding:5px 10px;border-radius:99px;font-size:12.5px;background:transparent}
+.chip.on{background:var(--acc);color:#0b0d12;border-color:var(--acc);font-weight:600}
+.chip i{font-style:normal;opacity:.7;margin-left:4px}
+.fbar select{padding:5px 8px;font-size:12.5px}
+.fbar input[type=range]{width:90px;padding:0}
+/* progress */
+.prog{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#121a2b;border-bottom:1px solid #22314f;font-size:13px}
+.pbar{flex:1;max-width:420px;height:6px;background:#22314f;border-radius:9px;overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+/* grid */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--ts),1fr));gap:8px;padding:12px 14px 80px}
+.tile{position:relative;aspect-ratio:3/2;background:#07080a;border-radius:6px;overflow:hidden;cursor:pointer;outline:2px solid transparent;outline-offset:1px}
+.tile img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.tile.cur{outline-color:var(--acc)}
+.tile.rej img{opacity:.28}
+.tile.pick::after{content:"";position:absolute;inset:0;border:3px solid var(--ok);border-radius:6px;pointer-events:none}
+.ov{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:4px;padding:3px 6px;background:linear-gradient(transparent,rgba(0,0,0,.75));font-size:12px}
+.st{color:var(--gold);letter-spacing:1px}
+.st.auto{color:#b8a06a;opacity:.85}
+.st .o{color:#555}
+.fl{margin-left:auto;display:flex;gap:3px}
+.fl span{font-size:10.5px;padding:0 5px;border-radius:4px;background:rgba(0,0,0,.6);border:1px solid #444}
+.mk{position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.mk.p{background:var(--ok);color:#06200f}
+.mk.x{background:var(--bad);color:#fff}
+.nm{position:absolute;top:4px;left:6px;font-size:10.5px;color:#ccd;text-shadow:0 1px 2px #000;opacity:0;transition:opacity .15s}
+.tile:hover .nm,.tile.cur .nm{opacity:1}
+/* loupe */
+#loupe{position:fixed;inset:0;z-index:50;background:#050608;display:flex}
+.lv{position:relative;flex:1;display:flex;align-items:center;justify-content:center;min-width:0}
+#limgs{display:flex;gap:6px;width:100%;height:100%;padding:12px}
+#limgs .lw{flex:1;position:relative;display:flex;align-items:center;justify-content:center;min-width:0}
+#limgs img{max-width:100%;max-height:100%;object-fit:contain}
+#limgs .lw.sel{outline:2px solid var(--acc);outline-offset:-2px}
+#limgs .cap{position:absolute;bottom:6px;left:8px;font-size:12px;background:rgba(0,0,0,.6);padding:2px 8px;border-radius:6px}
+.nav{position:absolute;top:50%;transform:translateY(-50%);font-size:28px;padding:6px 14px;background:rgba(20,22,28,.7);border:none}
+.nav.prev{left:10px}.nav.next{right:10px}
+.lside{width:290px;background:var(--pan);border-left:1px solid var(--line);padding:16px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.lside h4{margin:0;font-size:13px;word-break:break-all}
+.stars{display:flex;gap:4px}
+.stars button{font-size:20px;padding:2px 7px;color:#555;background:transparent;border-color:transparent}
+.stars button.on{color:var(--gold)}
+.stars button.au{color:#8a7a52}
+.lrow{display:flex;gap:6px;flex-wrap:wrap}
+.lrow button{flex:1}
+button.pk.on{background:var(--ok);border-color:var(--ok);color:#06200f;font-weight:700}
+button.rj.on{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:700}
+.meter{font-size:12.5px}
+.meter div{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed #262c36}
+.keys{font-size:11.5px;color:var(--mut);line-height:1.7}
+kbd{background:#252b35;border:1px solid #3a4250;border-radius:4px;padding:0 5px;font:11px ui-monospace,monospace;color:#dfe5ee}
+/* modal */
+#modal{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:5vh 12px;overflow:auto}
+.box{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:20px;width:min(520px,100%)}
+.box.wide{width:min(1100px,100%)}
+.box h3{margin:0 0 14px}
+.fld{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.fld label{font-size:12.5px;color:var(--mut)}
+.fld input,.fld select{width:100%}
+.two{display:flex;gap:10px}.two>*{flex:1}
+.acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.linkrow{background:var(--pan2);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+.linkrow code{display:block;font-size:12px;word-break:break-all;color:#bcd0ff;margin:6px 0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;max-height:55vh;overflow:auto;padding:2px}
+.rt{position:relative;aspect-ratio:3/2;background:#07080a;border-radius:6px;overflow:hidden}
+.rt img{width:100%;height:100%;object-fit:contain}
+.rt .who{position:absolute;top:4px;left:4px;display:flex;gap:3px}
+.rt .who span{font-size:10.5px;font-weight:700;background:var(--acc);color:#0b0d12;border-radius:4px;padding:0 5px}
+.rt .note{position:absolute;left:0;right:0;bottom:0;font-size:11px;background:rgba(0,0,0,.75);padding:3px 6px;max-height:48%;overflow:auto}
+.rt .fn{position:absolute;top:4px;right:5px;font-size:10px;color:#ccd;text-shadow:0 1px 2px #000}
+textarea.copy{width:100%;height:80px;font:12px ui-monospace,monospace;margin-top:8px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:99;background:#222936;border:1px solid #3a4352;padding:10px 16px;border-radius:10px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+#toast.on{opacity:1}
+@media (max-width:760px){
+  #loupe{flex-direction:column}
+  .lside{width:auto;border-left:none;border-top:1px solid var(--line);max-height:46vh}
+  .keys{display:none}
+  .ttl b{max-width:60vw}
+  .fbar{flex-wrap:nowrap;overflow-x:auto}
+  .fbar .chip,.fbar select{flex:0 0 auto}
+  #tsz,#bKeys{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login" class="screen hidden">
+  <div class="card">
+    <h2>📷 Culling Studio</h2>
+    <div class="mut">Enter your PIN</div>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off">
+    <div id="lerr" class="err"></div>
+    <button id="bLogin" class="pri">Open</button>
+  </div>
+</div>
+
+<!-- PROJECTS -->
+<div id="home" class="screen hidden">
+  <header class="bar">
+    <b style="font-size:16px">📷 Culling Studio</b><span class="sp"></span>
+    <button id="bNew" class="pri">+ New project</button>
+    <button id="bLock" class="ghost">Lock</button>
+  </header>
+  <div id="plist" class="plist"></div>
+</div>
+
+<!-- PROJECT -->
+<div id="proj" class="screen hidden">
+  <header class="bar">
+    <button id="bBack" class="ghost">←</button>
+    <div class="ttl"><b id="pname"></b><span id="pmeta" class="mut"></span></div>
+    <span id="stats" class="mut"></span>
+    <span class="sp"></span>
+    <span id="savest" class="mut" style="font-size:12px"></span>
+    <button id="bAuto" class="pri">✨ Auto-cull</button>
+    <button id="bShare">🔗 Send to client</button>
+    <button id="bRes">✅ Client picks</button>
+    <button id="bMore">⋯</button>
+  </header>
+  <div id="prog" class="prog hidden"><span id="ptxt">Analysing…</span><div class="pbar"><i id="pfill"></i></div><button id="bStop">Stop</button></div>
+  <div class="fbar" id="fbar"></div>
+  <div id="grid" class="grid"></div>
+</div>
+
+<!-- LOUPE -->
+<div id="loupe" class="hidden">
+  <div class="lv">
+    <div id="limgs"></div>
+    <button class="nav prev" id="lPrev">‹</button>
+    <button class="nav next" id="lNext">›</button>
+  </div>
+  <aside class="lside" id="lside"></aside>
+</div>
+
+<div id="modal" class="hidden"><div class="box" id="mbox"></div></div>
+<div id="toast"></div>
+
+<script>
+/* ===================== CONFIG (auto-cull tuning) ===================== */
+const CFG = {
+  dupHamming: 10,        // how similar two frames must be to count as the same burst (0–64, lower = stricter)
+  blurAbs: 0.22,         // below this absolute sharpness → 1★ + "Blurry"
+  faceMinWidth: 0.06,    // ignore faces narrower than 6% of the frame (background people)
+  blinkClosed: 0.5,      // average eye-blink score above this = eyes closed
+  batch: 10              // previews fetched per server call
+};
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+
+/* ===================== helpers ===================== */
+const $ = (s, el) => (el || document).querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} },
+  del(k){ try { localStorage.removeItem(k); } catch(e){} }
+};
+const T1 = (id, w) => 'https://lh3.googleusercontent.com/d/' + id + '=w' + w;
+const T2 = (id, w) => 'https://drive.google.com/thumbnail?id=' + id + '&sz=w' + w;
+function imgErr(img){ if (!img.dataset.f) { img.dataset.f = 1; img.src = T2(img.dataset.id, img.dataset.w); } }
+function imgTag(id, w, extra){ return '<img loading="lazy" data-id="' + id + '" data-w="' + w + '" src="' + T1(id, w) + '" onerror="imgErr(this)" ' + (extra || '') + '>'; }
+function api(fn){
+  const args = Array.prototype.slice.call(arguments, 1);
+  const url = window.API_URL || '';
+  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url) && !window.API_ALLOW_ANY)
+    return Promise.reject(new Error('Setup needed: paste your Apps Script web app URL into config.js'));
+  const call = () => fetch(url, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) });
+  return call().catch(() => new Promise(r => setTimeout(r, 1200)).then(call))      // one retry on a network blip
+    .then(r => { if (!r.ok) throw new Error('Server error ' + r.status); return r.text(); })
+    .then(t => {
+      let j; try { j = JSON.parse(t); } catch (e) { throw new Error('No answer from the Apps Script API. Check it is deployed as Web app → Anyone, as a New version.'); }
+      if (!j.ok) throw new Error(j.error || 'Server error');
+      return j.result;
+    });
+}
+let toastT;
+function toast(msg, ms){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms || 2600); }
+function show(id){ ['login','home','proj'].forEach(s => $('#' + s).classList.toggle('hidden', s !== id)); }
+function openModal(html, wide){ const b = $('#mbox'); b.className = 'box' + (wide ? ' wide' : ''); b.innerHTML = html; $('#modal').classList.remove('hidden'); return b; }
+function closeModal(){ $('#modal').classList.add('hidden'); $('#mbox').innerHTML = ''; }
+$('#modal').addEventListener('mousedown', e => { if (e.target.id === 'modal' && !S.busy) closeModal(); });
+function copyText(text){
+  let ok = false;
+  try { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove(); } catch(e){}
+  if (!ok && navigator.clipboard) { navigator.clipboard.writeText(text).then(() => toast('Copied'), () => {}); return true; }
+  if (ok) toast('Copied');
+  return ok;
+}
+const fmtDate = ms => ms ? new Date(ms).toLocaleDateString(undefined, { day:'numeric', month:'short', year:'numeric' }) : '';
+const n = x => Number(x || 0).toLocaleString();
+
+/* ===================== state ===================== */
+const S = { pin:'', url:'', projects:[], p:null, status:[], clientCount:0, byId:{}, view:[], cur:-1,
+            filter:'all', minF:0, sort:'name', pending:{ r:{}, a:{} }, saveT:null, saving:false,
+            loupe:false, compare:false, cmpSide:0, auto:false, stop:false, busy:false };
+
+/* ===================== login ===================== */
+async function doLogin(pin, silent){
+  $('#lerr').textContent = '';
+  try {
+    const r = await api('adminLogin', pin);
+    S.pin = pin; S.url = r.url; store.set('cull_pin', pin);
+    loadHome();
+  } catch(e){
+    store.del('cull_pin'); show('login');
+    if (!silent) $('#lerr').textContent = e.message || 'Wrong PIN';
+  }
+}
+$('#bLogin').onclick = () => doLogin($('#pin').value.trim());
+$('#pin').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin($('#pin').value.trim()); });
+$('#bLock').onclick = () => { store.del('cull_pin'); S.pin = ''; $('#pin').value = ''; show('login'); };
+
+/* ===================== projects ===================== */
+async function loadHome(){
+  show('home');
+  $('#plist').innerHTML = '<div class="empty">Loading projects…</div>';
+  try {
+    const r = await api('listProjects', S.pin);
+    S.projects = r.projects || []; S.url = r.url || S.url;
+    renderHome();
+  } catch(e){ $('#plist').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }
+}
+function renderHome(){
+  if (!S.projects.length) {
+    $('#plist').innerHTML = '<div class="empty" style="grid-column:1/-1">No projects yet.<br><br>Upload a shoot\'s JPEGs to a Drive folder, then click <b>+ New project</b> and paste the folder link for each section (e.g. Traditional, Candid).</div>';
+    return;
+  }
+  $('#plist').innerHTML = S.projects.map(p => {
+    const sel = (p.selectors || []).map(s => '<span class="tag' + (s.submitted ? ' ok' : '') + '">' + esc(s.name) + (s.submitted ? ' ✓ submitted' : '') + '</span>').join('');
+    return '<div class="pc" data-pid="' + p.pid + '"><h3>' + esc(p.name) + '</h3>' +
+      '<div class="mut" style="font-size:12.5px">' + esc(p.type || 'Shoot') + ' · ' + n(p.count) + ' photos · ' + (p.sections ? p.sections.length + ' section' + (p.sections.length > 1 ? 's' : '') : 'limit ' + p.limit) + ' · ' + fmtDate(p.created) + '</div>' +
+      '<div class="row">' + sel + (p.openRequests ? '<span class="tag" style="color:#f6c84c;border-color:#5b4a1f">🔔 ' + p.openRequests + ' request' + (p.openRequests > 1 ? 's' : '') + ' for more</span>' : '') + '</div></div>';
+  }).join('');
+  document.querySelectorAll('.pc').forEach(el => el.onclick = () => openProject(el.dataset.pid));
+}
+
+const TYPES = ['Birthday','Maternity','Baby / Newborn','Wedding','Pre-wedding','Engagement','Family','Portrait','Event','Product','Other'];
+// Section slots shown in "New project" for each shoot type (edit freely)
+const PRESETS = {
+  'Wedding': ['Muhurtham – Traditional', 'Muhurtham – Candid', 'Reception – Traditional', 'Reception – Candid'],
+  '_default': ['Traditional', 'Candid']
+};
+const presetFor = t => PRESETS[t] || PRESETS._default;
+function secRow(name, url, lim){
+  return '<div class="srow"><input class="sName" value="' + esc(name || '') + '" placeholder="Section name">' +
+    '<input class="sUrl" value="' + esc(url || '') + '" placeholder="Drive folder link – leave empty if you don\'t have it">' +
+    '<input class="sLim" type="number" min="1" value="' + esc(lim || '') + '" placeholder="Limit">' +
+    '<button class="ghost sDel" title="Remove this row">✕</button></div>';
+}
+function readRows(box){
+  return Array.from(box.querySelectorAll('.srow')).map(r => ({ name: r.querySelector('.sName').value.trim(), folderUrl: r.querySelector('.sUrl').value.trim(), limit: r.querySelector('.sLim').value.trim() }));
+}
+$('#bNew').onclick = () => {
+  const b = openModal(
+    '<h3>New project</h3>' +
+    '<div class="two"><div class="fld"><label>Project name</label><input id="nName" placeholder="e.g. Thulasi weds Devipriya"></div>' +
+    '<div class="fld"><label>Shoot type</label><select id="nType">' + TYPES.map(t => '<option>' + t + '</option>').join('') + '</select></div></div>' +
+    '<div class="fld" style="margin-bottom:6px"><label>Sections – paste the Drive folder link for each one you have, with its selection limit. Empty rows are skipped.</label></div>' +
+    '<div class="shead"><span>Section</span><span>Drive folder link (JPEGs)</span><span>Limit</span><span></span></div>' +
+    '<div class="srows" id="nRows"></div>' +
+    '<button class="ghost" id="nAddRow" style="margin-bottom:14px">+ Add section</button>' +
+    '<div class="two"><div class="fld"><label>Who will select?</label><select id="nWho"><option value="1">One person</option><option value="2">Two people (separate links)</option></select></div>' +
+    '<div class="fld"><label>Client name</label><input id="nC1" placeholder="e.g. Thulasi"></div></div>' +
+    '<div class="fld hidden" id="nC2w"><label>Second person</label><input id="nC2" placeholder="e.g. Devipriya"></div>' +
+    '<div class="err" id="nErr"></div>' +
+    '<div class="acts"><button onclick="closeModal()">Cancel</button><button class="pri" id="nGo">Create project</button></div>', true);
+  const rows = $('#nRows', b);
+  const fill = type => {
+    const kept = readRows(rows).filter(r => r.folderUrl);   // keep rows you already pasted a link into
+    const names = kept.map(r => r.name);
+    rows.innerHTML = kept.map(r => secRow(r.name, r.folderUrl, r.limit)).join('') +
+      presetFor(type).filter(nm => names.indexOf(nm) < 0).map(nm => secRow(nm, '', '')).join('');
+  };
+  $('#nType', b).value = 'Wedding'; fill('Wedding');
+  $('#nType', b).onchange = e => fill(e.target.value);
+  rows.addEventListener('click', e => { if (e.target.closest('.sDel')) e.target.closest('.srow').remove(); });
+  $('#nAddRow', b).onclick = () => { rows.insertAdjacentHTML('beforeend', secRow('', '', '')); rows.lastElementChild.querySelector('.sName').focus(); };
+  $('#nWho', b).onchange = e => $('#nC2w').classList.toggle('hidden', e.target.value !== '2');
+  $('#nGo', b).onclick = async () => {
+    const secs = readRows(rows).filter(r => r.folderUrl);
+    const d = { name: $('#nName').value.trim(), type: $('#nType').value, sections: secs, selectors: [$('#nC1').value.trim() || 'Client'] };
+    if ($('#nWho').value === '2') d.selectors.push($('#nC2').value.trim() || 'Client 2');
+    if (!secs.length) { $('#nErr').textContent = 'Paste at least one Drive folder link.'; return; }
+    const noLim = secs.filter(r => !(parseInt(r.limit, 10) > 0)).map(r => r.name || 'a section');
+    if (noLim.length) { $('#nErr').textContent = 'Enter the selection limit for: ' + noLim.join(', '); return; }
+    if (secs.some(r => !r.name)) { $('#nErr').textContent = 'Give every section a name.'; return; }
+    $('#nErr').textContent = '';
+    $('#nGo').disabled = true; $('#nGo').textContent = 'Reading folders…'; S.busy = true;
+    try {
+      const r = await api('createProject', S.pin, d);
+      S.busy = false; closeModal();
+      if (r.shareNote) toast(r.shareNote, 9000);
+      openProject(r.pid, true);
+    } catch(e){ S.busy = false; $('#nErr').textContent = e.message; $('#nGo').disabled = false; $('#nGo').textContent = 'Create project'; }
+  };
+};
+
+/* ===================== project ===================== */
+async function openProject(pid, fresh){
+  show('proj');
+  $('#grid').innerHTML = '<div class="empty" style="grid-column:1/-1">Loading photos…</div>';
+  $('#fbar').innerHTML = ''; $('#pname').textContent = ''; $('#pmeta').textContent = ''; $('#stats').textContent = '';
+  try {
+    const r = await api('getProject', S.pin, pid);
+    setProject(r);
+    S.filter = 'all'; S.minF = 0; S.secF = ''; S.sort = 'name'; S.cur = S.p.photos.length ? 0 : -1;
+    renderAll();
+    if (fresh) setTimeout(() => openAutoModal(), 300);
+  } catch(e){ $('#grid').innerHTML = '<div class="empty" style="grid-column:1/-1">' + esc(e.message) + '</div>'; }
+}
+function setProject(r){
+  S.p = r.project; S.status = r.status || S.status; if (r.url) S.url = r.url;
+  if (r.clientCount != null) S.clientCount = r.clientCount;
+  S.byId = {}; S.p.photos.forEach(ph => S.byId[ph.id] = ph);
+  S.secName = {}; (S.p.sections || []).forEach(x => S.secName[x.sid] = x.name);
+}
+const openReqs = () => ((S.p && S.p.requests) || []).filter(r => r.status === 'open');
+$('#bBack').onclick = async () => { await flush(); closeLoupe(); S.p = null; loadHome(); };
+
+const eff = ph => (ph.s !== null && ph.s !== undefined) ? ph.s : ((ph.a && ph.a.st) || 0);
+const hasFl = (ph, f) => !!(ph.a && ph.a.fl && ph.a.fl.indexOf(f) >= 0);
+const FILTERS = [
+  ['all','All'], ['keep','Not rejected'], ['pick','Picks'], ['rej','Rejected'], ['unrated','Not rated by me'],
+  ['eyes','👁 Eyes closed'], ['blur','Blurry'], ['expo','Exposure'], ['dup','Duplicates']
+];
+function passF(ph, f){
+  switch (f) {
+    case 'keep': return ph.x !== 'reject';
+    case 'pick': return ph.x === 'pick';
+    case 'rej': return ph.x === 'reject';
+    case 'unrated': return ph.s === null || ph.s === undefined;
+    case 'eyes': return hasFl(ph, 'eyes');
+    case 'blur': return hasFl(ph, 'blur');
+    case 'expo': return hasFl(ph, 'dark') || hasFl(ph, 'bright');
+    case 'dup': return hasFl(ph, 'dup');
+    default: return true;
+  }
+}
+function computeView(){
+  let v = S.p.photos.filter(ph => passF(ph, S.filter) && (!S.minF || eff(ph) >= S.minF) && (!S.secF || ph.sec === S.secF));
+  if (S.sort === 'score') v = v.slice().sort((a, b) => ((b.a && b.a.sc) || -1) - ((a.a && a.a.sc) || -1));
+  if (S.sort === 'stars') v = v.slice().sort((a, b) => eff(b) - eff(a));
+  S.view = v;
+}
+function renderAll(){
+  $('#pname').textContent = S.p.name;
+  $('#pmeta').textContent = (S.p.type || 'Shoot') + ' · ' + S.p.sections.map(x => x.name).join(' · ');
+  renderFilters(); computeView(); renderGrid(); renderStats();
+}
+function renderFilters(){
+  const cnt = {}; FILTERS.forEach(f => cnt[f[0]] = 0);
+  S.p.photos.forEach(ph => FILTERS.forEach(f => { if (passF(ph, f[0])) cnt[f[0]]++; }));
+  $('#fbar').innerHTML = FILTERS.map(f => '<button class="chip' + (S.filter === f[0] ? ' on' : '') + '" data-f="' + f[0] + '">' + f[1] + '<i>' + n(cnt[f[0]]) + '</i></button>').join('') +
+    '<span class="sp"></span>' +
+    (S.p.sections.length > 1 ? '<select id="secF"><option value="">All sections</option>' + S.p.sections.map(x => '<option value="' + x.sid + '">' + esc(x.name) + ' (' + S.p.photos.filter(ph => ph.sec === x.sid).length + ')</option>').join('') + '</select>' : '') +
+    '<select id="minF"><option value="0">Any stars</option><option value="2">★2+</option><option value="3">★3+</option><option value="4">★4+</option><option value="5">★5</option></select>' +
+    '<select id="sortSel"><option value="name">Sort: file name</option><option value="score">Sort: auto score</option><option value="stars">Sort: stars</option></select>' +
+    '<input type="range" id="tsz" min="110" max="360" value="' + (parseInt(store.get('cull_ts')) || 170) + '" title="Thumbnail size">' +
+    '<button id="bKeys" class="ghost" title="Keyboard shortcuts">⌨</button>';
+  $('#minF').value = String(S.minF); $('#sortSel').value = S.sort;
+  document.querySelectorAll('.chip').forEach(c => c.onclick = () => { S.filter = c.dataset.f; S.cur = 0; renderFilters(); computeView(); renderGrid(); });
+  if ($('#secF')) { $('#secF').value = S.secF || ''; $('#secF').onchange = e => { S.secF = e.target.value; S.cur = 0; computeView(); renderGrid(); }; }
+  $('#minF').onchange = e => { S.minF = +e.target.value; S.cur = 0; computeView(); renderGrid(); };
+  $('#sortSel').onchange = e => { S.sort = e.target.value; S.cur = 0; computeView(); renderGrid(); };
+  $('#tsz').oninput = e => { document.documentElement.style.setProperty('--ts', e.target.value + 'px'); store.set('cull_ts', e.target.value); };
+  document.documentElement.style.setProperty('--ts', $('#tsz').value + 'px');
+  $('#bKeys').onclick = () => openModal('<h3>Keyboard shortcuts</h3><div class="keys" style="font-size:13px">' + KEYS_HTML + '</div><div class="acts"><button onclick="closeModal()">Close</button></div>');
+}
+function renderStats(){
+  const ph = S.p.photos;
+  const picks = ph.filter(x => x.x === 'pick').length, rej = ph.filter(x => x.x === 'reject').length;
+  const an = ph.filter(x => x.a && x.a.st).length;
+  $('#stats').textContent = n(ph.length) + ' photos · ' + n(picks) + ' picks · ' + n(rej) + ' rejected' +
+    (an < ph.length ? ' · ' + n(an) + ' auto-rated' : '') + ' · client sees ' + n(S.clientCount);
+  const rq = openReqs().length;
+  $('#bShare').innerHTML = '🔗 Send to client' + (rq ? '<span class="bdg" title="Client asked for more photos">' + rq + '</span>' : '');
+}
+function starStr(ph){
+  const manual = ph.s !== null && ph.s !== undefined;
+  const v = eff(ph);
+  if (!v && !manual) return '<span class="st auto"><span class="o">☆☆☆☆☆</span></span>';
+  return '<span class="st' + (manual ? '' : ' auto') + '" title="' + (manual ? 'Your rating' : 'Auto rating') + '">' + '★'.repeat(v) + '<span class="o">' + '★'.repeat(5 - v) + '</span></span>';
+}
+function flagStr(ph){
+  if (!ph.a || !ph.a.fl) return '';
+  const L = { eyes:'👁', blur:'blur', dark:'dark', bright:'bright', dup:'dup' };
+  return ph.a.fl.map(f => '<span title="' + f + '">' + L[f] + '</span>').join('');
+}
+function tileInner(ph){
+  return '<div class="ov">' + starStr(ph) + '<div class="fl">' + flagStr(ph) + '</div></div>' +
+    (ph.x === 'pick' ? '<div class="mk p">✓</div>' : ph.x === 'reject' ? '<div class="mk x">✕</div>' : '') +
+    '<div class="nm">' + esc(ph.n) + '</div>';
+}
+function renderGrid(){
+  const g = $('#grid');
+  if (!S.view.length) { g.innerHTML = '<div class="empty" style="grid-column:1/-1">No photos match this filter.</div>'; return; }
+  g.innerHTML = S.view.map((ph, i) =>
+    '<div class="tile' + (i === S.cur ? ' cur' : '') + (ph.x === 'pick' ? ' pick' : '') + (ph.x === 'reject' ? ' rej' : '') + '" data-i="' + i + '" data-id="' + ph.id + '">' +
+    imgTag(ph.id, 400) + '<div class="ti">' + tileInner(ph) + '</div></div>').join('');
+}
+function updateTile(ph){
+  const el = document.querySelector('.tile[data-id="' + ph.id + '"]');
+  if (!el) return;
+  el.classList.toggle('pick', ph.x === 'pick'); el.classList.toggle('rej', ph.x === 'reject');
+  el.querySelector('.ti').innerHTML = tileInner(ph);
+}
+function setCur(i, scroll){
+  if (!S.view.length) return;
+  i = clamp(i, 0, S.view.length - 1);
+  const old = document.querySelector('.tile.cur'); if (old) old.classList.remove('cur');
+  S.cur = i;
+  const el = document.querySelector('.tile[data-i="' + i + '"]');
+  if (el) { el.classList.add('cur'); if (scroll) el.scrollIntoView({ block:'nearest' }); }
+  if (S.loupe) renderLoupe();
+}
+$('#grid').addEventListener('click', e => { const t = e.target.closest('.tile'); if (t) setCur(+t.dataset.i); });
+$('#grid').addEventListener('dblclick', e => { const t = e.target.closest('.tile'); if (t) { setCur(+t.dataset.i); openLoupe(); } });
+function cols(){ const g = $('#grid'); const c = getComputedStyle(g).gridTemplateColumns.split(' ').filter(Boolean).length; return c || 1; }
+const curPh = () => S.view[S.cur];
+
+/* ===================== edits + saving ===================== */
+function edit(ph, patch){
+  Object.assign(ph, patch);
+  const r = S.pending.r[ph.id] || (S.pending.r[ph.id] = {});
+  Object.assign(r, patch);
+  updateTile(ph); renderStats(); if (S.loupe) renderLoupe();
+  queueSave();
+}
+function setStars(ph, v){ if (ph) edit(ph, { s: v }); }
+function setMark(ph, x){ if (ph) edit(ph, { x: ph.x === x ? null : x }); }
+function queueSave(){ clearTimeout(S.saveT); $('#savest').textContent = 'Unsaved…'; S.saveT = setTimeout(flush, 1200); }
+async function flush(){
+  clearTimeout(S.saveT);
+  if (!S.p) return;
+  const r = S.pending.r, a = S.pending.a;
+  if (!Object.keys(r).length && !Object.keys(a).length) return;
+  if (S.saving) { S.saveT = setTimeout(flush, 800); return; }
+  S.pending = { r:{}, a:{} }; S.saving = true; $('#savest').textContent = 'Saving…';
+  try {
+    const res = await api('saveEdits', S.pin, S.p.pid, { r: r, a: a });
+    S.clientCount = res.clientCount; renderStats();
+    $('#savest').textContent = 'Saved ✓';
+  } catch(e){
+    Object.keys(r).forEach(id => { S.pending.r[id] = Object.assign({}, r[id], S.pending.r[id] || {}); });
+    Object.keys(a).forEach(id => { if (!S.pending.a[id]) S.pending.a[id] = a[id]; });
+    $('#savest').textContent = '⚠ Not saved – retrying'; S.saveT = setTimeout(flush, 5000);
+  }
+  S.saving = false;
+}
+window.addEventListener('beforeunload', e => { if (Object.keys(S.pending.r).length || Object.keys(S.pending.a).length) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ===================== loupe ===================== */
+function openLoupe(){ if (!curPh()) return; S.loupe = true; $('#loupe').classList.remove('hidden'); renderLoupe(); }
+function closeLoupe(){ S.loupe = false; S.compare = false; $('#loupe').classList.add('hidden'); setCur(S.cur, true); }
+$('#lPrev').onclick = () => setCur(S.cur - 1);
+$('#lNext').onclick = () => setCur(S.cur + 1);
+function pct(v){ return v == null ? '–' : Math.round(v * 100) + '%'; }
+function renderLoupe(){
+  const ph = curPh(); if (!ph) return;
+  const pair = S.compare && S.view[S.cur + 1] ? [ph, S.view[S.cur + 1]] : [ph];
+  $('#limgs').innerHTML = pair.map((x, k) =>
+    '<div class="lw' + (S.compare && k === S.cmpSide ? ' sel' : '') + '" data-k="' + k + '"><img data-id="' + x.id + '" data-w="2000" src="' + T1(x.id, 2000) + '" onerror="imgErr(this)">' +
+    (S.compare ? '<span class="cap">' + esc(x.n) + ' · ' + '★'.repeat(eff(x)) + (x.x === 'pick' ? ' ✓' : x.x === 'reject' ? ' ✕' : '') + '</span>' : '') + '</div>').join('');
+  document.querySelectorAll('#limgs .lw').forEach(w => w.onclick = () => { if (S.compare) { S.cmpSide = +w.dataset.k; renderLoupe(); } });
+  const t = S.compare ? (pair[S.cmpSide] || ph) : ph;
+  const a = t.a || {};
+  const manual = t.s !== null && t.s !== undefined;
+  let stars = '';
+  for (let i = 1; i <= 5; i++) stars += '<button data-s="' + i + '" class="' + (i <= eff(t) ? (manual ? 'on' : 'au') : '') + '">★</button>';
+  const fl = a.fl || [];
+  $('#lside').innerHTML =
+    '<h4>' + esc(t.n) + '</h4><div class="mut" style="font-size:12px">' + (S.p.sections.length > 1 ? esc(S.secName[t.sec] || '') + ' · ' : '') + (S.cur + 1) + ' / ' + S.view.length + (S.compare ? ' · comparing with next' : '') + '</div>' +
+    '<div class="stars">' + stars + '</div>' +
+    '<div class="mut" style="font-size:12px;margin-top:-6px">' + (manual ? 'Your rating' + (a.st ? ' (auto was ' + a.st + '★)' : '') : (a.st ? 'Auto rating – press 1–5 to change' : 'Not rated yet')) + '</div>' +
+    '<div class="lrow"><button class="pk' + (t.x === 'pick' ? ' on' : '') + '" id="lPk">✓ Pick</button><button class="rj' + (t.x === 'reject' ? ' on' : '') + '" id="lRj">✕ Reject</button></div>' +
+    '<div class="lrow"><button id="lClr">Use auto rating</button></div>' +
+    (a.v ? '<div class="meter"><b style="font-size:12px">Auto-cull check</b>' +
+      '<div><span>Sharpness</span><span>' + pct(a.sh) + (fl.indexOf('blur') >= 0 ? ' · blurry' : '') + '</span></div>' +
+      '<div><span>Exposure</span><span>' + pct(a.ex) + (fl.indexOf('dark') >= 0 ? ' · dark' : fl.indexOf('bright') >= 0 ? ' · bright' : '') + '</span></div>' +
+      '<div><span>Faces</span><span>' + (a.f || 0) + (a.c ? ' · ' + a.c + ' eyes closed' : a.f ? ' · eyes open' : '') + '</span></div>' +
+      (a.gn ? '<div><span>Similar shots</span><span>' + a.gn + (a.best ? ' · best of group' : '') + '</span></div>' : '') +
+      '<div><span>Score</span><span>' + pct(a.sc) + '</span></div></div>' : '') +
+    '<div class="lrow"><button id="lCmp">' + (S.compare ? 'Single view' : 'Compare with next') + '</button><button id="lCls">Close</button></div>' +
+    '<div class="keys">' + KEYS_HTML + '</div>';
+  document.querySelectorAll('#lside .stars button').forEach(b => b.onclick = () => setStars(t, +b.dataset.s === t.s ? null : +b.dataset.s));
+  $('#lPk').onclick = () => setMark(t, 'pick');
+  $('#lRj').onclick = () => setMark(t, 'reject');
+  $('#lClr').onclick = () => setStars(t, null);
+  $('#lCmp').onclick = () => { S.compare = !S.compare; S.cmpSide = 0; renderLoupe(); };
+  $('#lCls').onclick = closeLoupe;
+  // preload neighbours
+  [S.cur + 1, S.cur + 2, S.cur - 1].forEach(i => { const x = S.view[i]; if (x) { const im = new Image(); im.src = T1(x.id, 2000); } });
+}
+const KEYS_HTML = '<kbd>←</kbd><kbd>→</kbd> move &nbsp; <kbd>↑</kbd><kbd>↓</kbd> row<br><kbd>1</kbd>–<kbd>5</kbd> stars &nbsp; <kbd>0</kbd> back to auto<br><kbd>P</kbd> pick &nbsp; <kbd>X</kbd> reject<br><kbd>Enter</kbd> full view &nbsp; <kbd>C</kbd> compare &nbsp; <kbd>Esc</kbd> close<br><kbd>Tab</kbd> switch side in compare';
+
+document.addEventListener('keydown', e => {
+  if ($('#proj').classList.contains('hidden') || !$('#modal').classList.contains('hidden')) return;
+  if (/INPUT|SELECT|TEXTAREA/.test((e.target.tagName || ''))) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  let t = curPh(); if (!t) return;
+  if (S.loupe && S.compare && S.cmpSide === 1 && S.view[S.cur + 1]) t = S.view[S.cur + 1];
+  const k = e.key;
+  if (k === 'ArrowRight') { setCur(S.cur + 1, true); e.preventDefault(); }
+  else if (k === 'ArrowLeft') { setCur(S.cur - 1, true); e.preventDefault(); }
+  else if (k === 'ArrowDown' && !S.loupe) { setCur(S.cur + cols(), true); e.preventDefault(); }
+  else if (k === 'ArrowUp' && !S.loupe) { setCur(S.cur - cols(), true); e.preventDefault(); }
+  else if (k >= '1' && k <= '5') setStars(t, +k);
+  else if (k === '0') setStars(t, null);
+  else if (k === 'p' || k === 'P') setMark(t, 'pick');
+  else if (k === 'x' || k === 'X') setMark(t, 'reject');
+  else if (k === 'Enter' || k === ' ') { if (!S.loupe) openLoupe(); else closeLoupe(); e.preventDefault(); }
+  else if (k === 'Escape' && S.loupe) closeLoupe();
+  else if ((k === 'c' || k === 'C') && S.loupe) { S.compare = !S.compare; S.cmpSide = 0; renderLoupe(); }
+  else if (k === 'Tab' && S.loupe && S.compare) { S.cmpSide = 1 - S.cmpSide; renderLoupe(); e.preventDefault(); }
+});
+
+/* ===================== AUTO-CULL ===================== */
+let FL = null; // MediaPipe FaceLandmarker (false = unavailable)
+async function loadFaces(){
+  if (FL !== null) return FL;
+  try {
+    const v = await import(MP);
+    const fs = await v.FilesetResolver.forVisionTasks(MP + '/wasm');
+    const opts = d => ({ baseOptions: { modelAssetPath: FACE_MODEL, delegate: d }, runningMode: 'IMAGE', numFaces: 12,
+                         outputFaceBlendshapes: true, minFaceDetectionConfidence: 0.4, minFacePresenceConfidence: 0.4 });
+    try { FL = await v.FaceLandmarker.createFromOptions(fs, opts('GPU')); }
+    catch(e1){ FL = await v.FaceLandmarker.createFromOptions(fs, opts('CPU')); }
+  } catch(e){ console.warn('Face model unavailable', e); FL = false; }
+  return FL;
+}
+const cv = document.createElement('canvas'); const cx = cv.getContext('2d', { willReadFrequently: true });
+const hc = document.createElement('canvas'); hc.width = 9; hc.height = 8; const hx = hc.getContext('2d', { willReadFrequently: true });
+function loadImg(src){ return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+
+async function analyze(src){
+  const img = await loadImg(src);
+  let W = img.naturalWidth, H = img.naturalHeight;
+  const k = Math.min(1, 640 / Math.max(W, H)); W = Math.max(16, Math.round(W * k)); H = Math.max(16, Math.round(H * k));
+  cv.width = W; cv.height = H; cx.drawImage(img, 0, 0, W, H);
+  const px = cx.getImageData(0, 0, W, H).data, N = W * H, g = new Float32Array(N);
+  let sum = 0, hi = 0, lo = 0;
+  for (let i = 0, j = 0; i < N; i++, j += 4) {
+    const y = 0.299 * px[j] + 0.587 * px[j + 1] + 0.114 * px[j + 2];
+    g[i] = y; sum += y; if (y >= 250) hi++; else if (y <= 8) lo++;
+  }
+  // Laplacian (edge strength) – variance tells how sharp an area is
+  const L = new Float32Array(N);
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; L[i] = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - W] - g[i + W]; }
+  const varIn = (x0, y0, x1, y1) => {
+    x0 = Math.max(1, x0 | 0); y0 = Math.max(1, y0 | 0); x1 = Math.min(W - 1, x1 | 0); y1 = Math.min(H - 1, y1 | 0);
+    let s = 0, s2 = 0, c = 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const v = L[y * W + x]; s += v; s2 += v * v; c++; }
+    if (c < 50) return 0; const m = s / c; return s2 / c - m * m;
+  };
+  // sharpest areas of a 4x4 grid (so a blurred background / bokeh is not punished)
+  const tv = [];
+  for (let ty = 0; ty < 4; ty++) for (let tx = 0; tx < 4; tx++) tv.push(varIn(tx * W / 4, ty * H / 4, (tx + 1) * W / 4, (ty + 1) * H / 4));
+  tv.sort((a, b) => b - a);
+  const lv = (tv[0] + tv[1]) / 2;
+  // faces + eyes
+  let f = 0, c = 0, fv = null, bigW = 0;
+  if (FL) {
+    try {
+      const r = FL.detect(img);
+      (r.faceLandmarks || []).forEach((lm, i) => {
+        let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+        lm.forEach(p => { if (p.x < x0) x0 = p.x; if (p.y < y0) y0 = p.y; if (p.x > x1) x1 = p.x; if (p.y > y1) y1 = p.y; });
+        const w = x1 - x0; if (w < CFG.faceMinWidth) return;
+        f++;
+        const cats = (r.faceBlendshapes && r.faceBlendshapes[i] && r.faceBlendshapes[i].categories) || [];
+        let bl = 0, br = 0;
+        cats.forEach(ct => { if (ct.categoryName === 'eyeBlinkLeft') bl = ct.score; if (ct.categoryName === 'eyeBlinkRight') br = ct.score; });
+        if ((bl + br) / 2 > CFG.blinkClosed && Math.min(bl, br) > 0.35) c++;
+        if (w > bigW) { bigW = w; fv = varIn(x0 * W, y0 * H, x1 * W, y1 * H); }
+      });
+    } catch(e){ /* keep going without faces */ }
+  }
+  // difference hash for spotting near-identical burst frames
+  hx.drawImage(img, 0, 0, 9, 8);
+  const hd = hx.getImageData(0, 0, 9, 8).data;
+  const lum = (x, y) => { const j = (y * 9 + x) * 4; return hd[j] * 0.299 + hd[j + 1] * 0.587 + hd[j + 2] * 0.114; };
+  let hex = '';
+  for (let y = 0; y < 8; y++) { let nib = 0, cnt = 0;
+    for (let x = 0; x < 8; x++) { nib = (nib << 1) | (lum(x, y) < lum(x + 1, y) ? 1 : 0); cnt++;
+      if (cnt === 4) { hex += nib.toString(16); nib = 0; cnt = 0; } } }
+  return { v: 1, m: +(sum / N).toFixed(1), hl: +(hi / N).toFixed(4), sl: +(lo / N).toFixed(4),
+           lv: Math.round(lv), fv: fv == null ? null : Math.round(fv), f: f, c: c, h: hex };
+}
+function ham(a, b){ let d = 0; for (let i = 0; i < 16; i++) { let x = parseInt(a[i], 16) ^ parseInt(b[i], 16); while (x) { d += x & 1; x >>= 1; } } return d; }
+function expo(a){
+  const m = a.m; let s;
+  if (m < 40) s = 0.1; else if (m < 85) s = 0.1 + 0.9 * (m - 40) / 45; else if (m <= 180) s = 1; else if (m < 235) s = 1 - 0.9 * (m - 180) / 55; else s = 0.1;
+  if (a.hl > 0.02) s -= Math.min(0.5, (a.hl - 0.02) * 5);
+  if (a.sl > 0.15) s -= Math.min(0.4, (a.sl - 0.15) * 2);
+  return clamp(s, 0, 1);
+}
+// Turns the raw checks into 1–5 stars for the whole shoot (relative + absolute)
+function scoreAll(){
+  const P = S.p.photos.filter(ph => ph.a && ph.a.v && !ph.a.err);
+  if (!P.length) return;
+  const sv = ph => (ph.a.fv != null && ph.a.fv > 0) ? ph.a.fv : ph.a.lv;
+  const sorted = P.map(sv).sort((a, b) => a - b);
+  const rank = v => { let lo = 0, hi = sorted.length; while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] <= v) lo = m + 1; else hi = m; } return sorted.length > 1 ? (lo - 1) / (sorted.length - 1) : 1; };
+  const l20 = Math.log(20), l600 = Math.log(600);
+  P.forEach(ph => {
+    const a = ph.a, v = sv(ph);
+    const abs = clamp((Math.log(Math.max(v, 1)) - l20) / (l600 - l20), 0, 1);
+    const sh = 0.5 * abs + 0.5 * rank(v);
+    const ex = expo(a);
+    const ey = a.f ? 1 - a.c / a.f : null;
+    const sc = ey == null ? 0.6 * sh + 0.4 * ex : 0.4 * sh + 0.25 * ex + 0.35 * ey;
+    let st = sc >= 0.78 ? 5 : sc >= 0.62 ? 4 : sc >= 0.46 ? 3 : sc >= 0.30 ? 2 : 1;
+    const fl = [];
+    if (a.c > 0) { fl.push('eyes'); st = Math.min(st, 2); }
+    if (abs < CFG.blurAbs) { fl.push('blur'); st = 1; }
+    if (a.m < 60) fl.push('dark'); else if (a.m > 205 || a.hl > 0.08) fl.push('bright');
+    Object.assign(a, { sh: +sh.toFixed(2), ex: +ex.toFixed(2), ey: ey == null ? null : +ey.toFixed(2), sc: +sc.toFixed(3), st: st, fl: fl, g: null, gn: 0, best: 0 });
+  });
+  // similar-shot groups (consecutive frames by file name)
+  const groups = []; let grp = [], prev = null;
+  S.p.photos.forEach(ph => {
+    const ok = ph.a && ph.a.h && !ph.a.err && ph.a.st;
+    if (!ok) { if (grp.length > 1) groups.push(grp); grp = []; prev = null; return; }
+    if (prev && prev.sec === ph.sec && ham(prev.a.h, ph.a.h) <= CFG.dupHamming) grp.push(ph);
+    else { if (grp.length > 1) groups.push(grp); grp = [ph]; }
+    prev = ph;
+  });
+  if (grp.length > 1) groups.push(grp);
+  groups.forEach(gr => {
+    const best = gr.reduce((b, x) => x.a.sc > b.a.sc ? x : b);
+    gr.forEach(ph => {
+      ph.a.g = gr[0].id; ph.a.gn = gr.length;
+      if (ph === best) ph.a.best = 1;
+      else { ph.a.fl.push('dup'); ph.a.st = Math.max(1, Math.min(ph.a.st - 1, 3)); }
+    });
+  });
+  P.forEach(ph => { S.pending.a[ph.id] = ph.a; });
+}
+
+function openAutoModal(){
+  if (S.auto) { toast('Auto-cull is already running'); return; }
+  const todoNew = S.p.photos.filter(ph => !(ph.a && ph.a.v)).length;
+  const b = openModal('<h3>✨ Auto-cull</h3>' +
+    '<p class="mut" style="margin-top:0">Checks every photo for <b>sharpness/blur</b>, <b>brightness</b>, <b>closed eyes</b> and <b>near-duplicate burst shots</b>, then gives each one a 1–5★ auto rating. Your own ratings always win – change any star later.</p>' +
+    '<p class="mut">Runs in this browser tab (keep it open). About 1–2 minutes per 300 photos. You can keep culling while it runs.</p>' +
+    '<label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" id="aRej"> After rating, mark auto 1★ photos as <b>Rejected</b> (you can undo any)</label>' +
+    '<div class="acts"><button onclick="closeModal()">Later</button>' +
+    (todoNew < S.p.photos.length ? '<button id="aAll">Re-check all ' + n(S.p.photos.length) + '</button>' : '') +
+    '<button class="pri" id="aGo"' + (todoNew ? '' : ' disabled') + '>' + (todoNew ? 'Check ' + n(todoNew) + ' new photos' : 'All photos checked') + '</button></div>');
+  const go = all => { const rej = $('#aRej').checked; closeModal(); runAuto(all, rej); };
+  $('#aGo', b).onclick = () => go(false);
+  if ($('#aAll', b)) $('#aAll', b).onclick = () => go(true);
+}
+$('#bAuto').onclick = openAutoModal;
+$('#bStop').onclick = () => { S.stop = true; $('#ptxt').textContent = 'Stopping…'; };
+
+async function runAuto(all, autoReject){
+  const pid = S.p.pid;
+  const todo = S.p.photos.filter(ph => all || !(ph.a && ph.a.v)).map(ph => ph.id);
+  if (!todo.length) return;
+  S.auto = true; S.stop = false;
+  $('#prog').classList.remove('hidden'); $('#ptxt').textContent = 'Loading face detector…'; $('#pfill').style.width = '0%';
+  const faces = await loadFaces();
+  if (!faces) toast('Face/eye detector could not load – checking sharpness, brightness and duplicates only.', 6000);
+  const B = CFG.batch; let done = 0;
+  const fetchB = (i, tries) => api('getThumbs', S.pin, todo.slice(i, i + B)).catch(e => tries ? fetchB(i, tries - 1) : todo.slice(i, i + B).map(id => ({ id: id, err: 1 })));
+  let next = fetchB(0, 1);
+  for (let i = 0; i < todo.length; i += B) {
+    const got = await next;
+    next = (i + B < todo.length) ? fetchB(i + B, 1) : null;
+    if (!S.p || S.p.pid !== pid) break;
+    for (const t of got) {
+      const ph = S.byId[t.id]; if (!ph) continue;
+      let a;
+      if (t.err) a = { v: 1, err: 1 };
+      else { try { a = await analyze(t.d); } catch(e){ a = { v: 1, err: 1 }; } }
+      ph.a = a; S.pending.a[t.id] = a; done++;
+    }
+    $('#ptxt').textContent = 'Checking photos… ' + n(done) + ' / ' + n(todo.length);
+    $('#pfill').style.width = (100 * done / todo.length).toFixed(1) + '%';
+    queueSave();
+    if (S.stop) break;
+  }
+  if (S.p && S.p.pid === pid) {
+    $('#ptxt').textContent = 'Rating…';
+    scoreAll();
+    if (autoReject) S.p.photos.forEach(ph => { if (ph.a && ph.a.st === 1 && !ph.x && (ph.s === null || ph.s === undefined)) { ph.x = 'reject'; (S.pending.r[ph.id] = S.pending.r[ph.id] || {}).x = 'reject'; } });
+    await flush();
+    renderFilters(); computeView(); renderGrid(); renderStats();
+    const st = [0,0,0,0,0,0]; S.p.photos.forEach(ph => { if (ph.a && ph.a.st) st[ph.a.st]++; });
+    toast((S.stop ? 'Stopped. ' : 'Done! ') + '5★ ' + st[5] + ' · 4★ ' + st[4] + ' · 3★ ' + st[3] + ' · 2★ ' + st[2] + ' · 1★ ' + st[1], 7000);
+  }
+  $('#prog').classList.add('hidden'); S.auto = false;
+}
+
+/* ===================== SEND TO CLIENT ===================== */
+const clientLink = tok => new URL('./', location.href).href.split('#')[0] + '?g=' + tok;   // client page lives next to studio.html
+function statusOf(tok){ return S.status.find(s => s.token === tok) || { picks: [], submitted: false }; }
+function secClientCount(sid){ const m = S.p.minStars || 0; return S.p.photos.filter(ph => ph.sec === sid && ph.x !== 'reject' && (!m || eff(ph) >= m)).length; }
+function openShare(){
+  const p = S.p;
+  const reqs = openReqs().map(r => {
+    const sec = p.sections.find(x => x.sid === r.sid) || { name: r.sname, limit: r.limitThen };
+    return '<div class="req"><span>🔔 <b>' + esc(r.who) + '</b> wants <b>+' + r.more + '</b> in <b>' + esc(sec.name) + '</b> (limit now ' + sec.limit + ')' +
+      (r.note ? '<br><i class="mut">“' + esc(r.note) + '”</i>' : '') + '</span>' +
+      '<button class="pri" data-appr="' + r.id + '">Approve → ' + (sec.limit + r.more) + '</button><button data-dism="' + r.id + '">Dismiss</button></div>';
+  }).join('');
+  const rows = p.selectors.map(s => {
+    const st = statusOf(s.token);
+    const link = clientLink(s.token);
+    const wa = 'Hi ' + s.name + '! Your ' + (p.type || 'shoot').toLowerCase() + ' photos are ready 📸 Please choose your album photos here (' +
+      p.sections.map(x => x.name + ': up to ' + x.limit).join(', ') + '): ' + link;
+    return '<div class="linkrow"><div class="two" style="align-items:center"><input data-tok="' + s.token + '" class="selName" value="' + esc(s.name) + '">' +
+      '<span class="mut" style="flex:0 0 auto;font-size:12.5px">' + (st.submitted ? '✅ Submitted · ' + st.picks.length + ' photos' : st.picks.length + ' selected so far') + '</span></div>' +
+      '<code>' + esc(link) + '</code><div class="lrow"><button data-copy="' + esc(link) + '">Copy link</button>' +
+      '<button data-wa="' + esc(wa) + '">Send on WhatsApp</button>' +
+      '<button data-open="' + esc(link) + '">Open</button>' +
+      (st.submitted ? '<button data-reopen="' + s.token + '">Let them edit again</button>' : '') + '</div></div>';
+  }).join('');
+  const secs = '<div class="stbl"><div class="sr mut" style="font-size:12px"><span>Section</span><span>Client sees</span><span>Limit</span></div>' +
+    p.sections.map(x => '<div class="sr"><input class="secName" data-sid="' + x.sid + '" value="' + esc(x.name) + '">' +
+      '<span class="mut" style="font-size:12.5px">' + n(secClientCount(x.sid)) + ' photos</span>' +
+      '<input class="secLim" data-sid="' + x.sid + '" type="number" min="1" value="' + x.limit + '"></div>').join('') + '</div>' +
+    '<div id="addSec" class="hidden linkrow"><div class="srow" style="grid-template-columns:minmax(0,1.1fr) minmax(0,2fr) 90px"><input id="aName" placeholder="Section name, e.g. Haldi – Candid"><input id="aUrl" placeholder="Drive folder link"><input id="aLim" type="number" min="1" placeholder="Limit"></div>' +
+    '<div class="lrow" style="margin-top:8px"><button class="pri" id="aGo">Add section</button></div></div>';
+  const b = openModal('<h3>🔗 Send to client</h3>' + reqs + rows +
+    (p.selectors.length < 2 ? '<button id="sAdd" class="ghost" style="margin-bottom:12px">+ Add a second person (separate link)</button>' : '') +
+    '<div class="fld" style="margin-bottom:4px"><label>Sections and selection limits (one link, the client sees each section with its own limit)</label></div>' + secs +
+    '<button id="sAddSec" class="ghost" style="margin-bottom:12px">+ Add a section</button>' +
+    '<div class="fld"><label>Photos the client sees</label><select id="sMin"><option value="0">All except rejected</option><option value="2">Only ★2 and above</option><option value="3">Only ★3 and above</option><option value="4">Only ★4 and above</option></select></div>' +
+    '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sMay"' + (p.maybe !== false ? ' checked' : '') + '> Allow a "Maybe" pile (swipe up)</label>' +
+    '<p class="mut" style="font-size:12.5px">They never see your stars or rejects. When you change a limit, the client gets it when they reopen or refresh the link.</p>' +
+    '<div class="acts"><button onclick="closeModal()">Close</button><button class="pri" id="sSave">Save settings</button></div>', true);
+  $('#sMin', b).value = String(p.minStars || 0);
+  b.querySelectorAll('[data-copy]').forEach(x => x.onclick = () => { if (!copyText(x.dataset.copy)) prompt('Copy this link', x.dataset.copy); });
+  b.querySelectorAll('[data-wa]').forEach(x => x.onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(x.dataset.wa), '_blank'));
+  b.querySelectorAll('[data-open]').forEach(x => x.onclick = () => window.open(x.dataset.open, '_blank'));
+  b.querySelectorAll('[data-reopen]').forEach(x => x.onclick = () => saveSettings({ reopen: x.dataset.reopen }, true));
+  b.querySelectorAll('[data-appr]').forEach(x => x.onclick = () => saveSettings({ approveRequest: x.dataset.appr }, true));
+  b.querySelectorAll('[data-dism]').forEach(x => x.onclick = () => saveSettings({ dismissRequest: x.dataset.dism }, true));
+  if ($('#sAdd', b)) $('#sAdd', b).onclick = () => { const nm = prompt('Name of the second person', 'Client 2'); if (nm) saveSettings({ addSelector: nm }, true); };
+  $('#sAddSec', b).onclick = () => { $('#addSec').classList.remove('hidden'); $('#sAddSec').classList.add('hidden'); $('#aName').focus(); };
+  $('#aGo', b).onclick = () => {
+    const a = { name: $('#aName').value.trim(), folderUrl: $('#aUrl').value.trim(), limit: $('#aLim').value };
+    if (!a.name || !a.folderUrl || !(parseInt(a.limit, 10) > 0)) { toast('Fill the section name, folder link and limit', 4000); return; }
+    $('#aGo').disabled = true; $('#aGo').textContent = 'Reading folder…';
+    saveSettings({ addSection: a }, true, true).then(ok => { if (!ok && $('#aGo')) { $('#aGo').disabled = false; $('#aGo').textContent = 'Add section'; } });
+  };
+  $('#sSave', b).onclick = () => {
+    const names = {}; b.querySelectorAll('.selName').forEach(i => { names[i.dataset.tok] = i.value.trim() || 'Client'; });
+    const lims = {}, snames = {};
+    b.querySelectorAll('.secLim').forEach(i => { lims[i.dataset.sid] = i.value; });
+    b.querySelectorAll('.secName').forEach(i => { snames[i.dataset.sid] = i.value.trim(); });
+    saveSettings({ minStars: +$('#sMin').value, maybe: $('#sMay').checked, selectorNames: names, sectionLimits: lims, sectionNames: snames }, false);
+  };
+}
+async function saveSettings(s, reopenModal, regrid){
+  await flush();
+  S.busy = true; let ok = false;
+  try {
+    const r = await api('updateSettings', S.pin, S.p.pid, s);
+    setProject(r); renderStats(); ok = true;
+    if (regrid || s.sectionNames) renderAll();
+    toast(r.note || (s.approveRequest ? 'Approved – the client gets the new limit when they refresh' : 'Saved'), r.note ? 8000 : 2600);
+    if (reopenModal) openShare(); else closeModal();
+  } catch(e){ toast(e.message, 6000); }
+  S.busy = false;
+  return ok;
+}
+$('#bShare').onclick = async () => {
+  await flush();
+  try { const r = await api('getProject', S.pin, S.p.pid); setProject(r); renderStats(); } catch(e){}   // fresh requests + client status
+  openShare();
+};
+
+/* ===================== CLIENT PICKS + EXPORT ===================== */
+let RES = { tab: 'all' };
+async function openResults(){
+  await flush();
+  openModal('<h3>✅ Client picks</h3><div class="mut">Loading…</div>', true);
+  try { const r = await api('getProject', S.pin, S.p.pid); setProject(r); renderStats(); }
+  catch(e){ $('#mbox').innerHTML = '<h3>Client picks</h3><div class="err">' + esc(e.message) + '</div><div class="acts"><button onclick="closeModal()">Close</button></div>'; return; }
+  RES.tab = S.status.length > 1 ? 'all' : S.status[0].token;
+  renderResults();
+}
+function resultIds(){
+  if (RES.tab === 'all') { const set = new Set(); S.status.forEach(s => s.picks.forEach(id => set.add(id))); return S.p.photos.filter(ph => set.has(ph.id)).map(ph => ph.id); }
+  const st = S.status.find(s => s.token === RES.tab); return st ? S.p.photos.filter(ph => st.picks.indexOf(ph.id) >= 0).map(ph => ph.id) : [];
+}
+const secOf = id => (S.byId[id] || {}).sec;
+function renderResults(){
+  const multi = S.status.length > 1, many = S.p.sections.length > 1;
+  const tabs = (multi ? ['<button class="chip' + (RES.tab === 'all' ? ' on' : '') + '" data-t="all">Combined</button>'] : [])
+    .concat(S.status.map(s => '<button class="chip' + (RES.tab === s.token ? ' on' : '') + '" data-t="' + s.token + '">' + esc(s.name) + ' · ' + s.picks.length + (s.submitted ? ' ✓' : '') + '</button>')).join('');
+  const sum = S.status.map(s => '<b style="color:var(--tx)">' + esc(s.name) + '</b> – ' +
+    S.p.sections.map(x => esc(x.name) + ' ' + s.picks.filter(id => secOf(id) === x.sid).length + '/' + x.limit).join(' · ') +
+    (s.submitted ? ' – ✅ submitted ' + fmtDate(s.submittedAt) : ' – not submitted yet') + (s.maybe.length ? ' · maybe ' + s.maybe.length : '')).join('<br>');
+  const ids = resultIds();
+  const tile = id => {
+    const ph = S.byId[id];
+    const who = multi ? S.status.filter(s => s.picks.indexOf(id) >= 0).map(s => '<span>' + esc(s.name.charAt(0).toUpperCase()) + '</span>').join('') : '';
+    const notes = S.status.map(s => s.notes[id] ? (multi ? esc(s.name) + ': ' : '') + esc(s.notes[id]) : '').filter(Boolean).join('<br>');
+    return '<div class="rt">' + imgTag(id, 400) + '<div class="who">' + who + '</div><div class="fn">' + esc(ph ? ph.n : '') + '</div>' + (notes ? '<div class="note">💬 ' + notes + '</div>' : '') + '</div>';
+  };
+  const grid = !ids.length ? '<div class="empty" style="grid-column:1/-1">No photos selected yet.</div>' :
+    S.p.sections.map(x => { const sub = ids.filter(id => secOf(id) === x.sid); return sub.length ? (many ? '<div class="rh">' + esc(x.name) + ' · ' + sub.length + '</div>' : '') + sub.map(tile).join('') : ''; }).join('');
+  const label = RES.tab === 'all' ? (multi ? 'Combined' : '') : (S.status.find(s => s.token === RES.tab) || {}).name;
+  const ex = (S.p.exports || []).slice(0, 3).map(x => '<div style="font-size:12.5px">📁 <a style="color:var(--acc)" target="_blank" href="' + esc(x.url) + '">' + esc(x.name) + '</a> · ' + x.count + ' photos</div>').join('');
+  const b = openModal('<h3>✅ Client picks</h3><div class="tabs">' + tabs + '</div>' +
+    '<div class="mut" style="font-size:12.5px;margin-bottom:10px;line-height:1.7">' + sum + '</div>' +
+    '<div class="rgrid">' + grid + '</div>' +
+    '<div id="exArea" style="margin-top:14px">' + ex + '</div>' +
+    '<div class="acts"><button onclick="closeModal()">Close</button>' +
+    '<button id="rNames"' + (ids.length ? '' : ' disabled') + '>Copy file names</button>' +
+    '<button class="pri" id="rExp"' + (ids.length ? '' : ' disabled') + '>📁 Put these ' + ids.length + ' in a Drive folder</button></div>', true);
+  b.querySelectorAll('.chip').forEach(c => c.onclick = () => { RES.tab = c.dataset.t; renderResults(); });
+  $('#rNames', b).onclick = () => {
+    const nm = id => (S.byId[id] ? S.byId[id].n : '').replace(/\.[^.]+$/, '');
+    const names = many ? S.p.sections.map(x => { const sub = ids.filter(id => secOf(id) === x.sid); return sub.length ? x.name + ':\n' + sub.map(nm).join(', ') : ''; }).filter(Boolean).join('\n\n')
+                       : ids.map(nm).join(', ');
+    $('#exArea').innerHTML = '<div class="mut" style="font-size:12.5px">File names (without extension) – paste into Lightroom\'s filename filter or send to your editor:</div><textarea class="copy" readonly>' + esc(names) + '</textarea>';
+    const ta = $('#exArea textarea'); ta.focus(); ta.select(); copyText(names);
+  };
+  $('#rExp', b).onclick = () => exportFolder(ids, label);
+}
+async function exportFolder(ids, label){
+  S.busy = true;
+  const btn = $('#rExp'); btn.disabled = true;
+  const area = $('#exArea');
+  area.innerHTML = '<div class="prog" style="border-radius:8px"><span id="eTxt">Creating folder…</span><div class="pbar"><i id="eFill"></i></div></div>';
+  const many = S.p.sections.length > 1;
+  try {
+    const f = await api('createExportFolder', S.pin, S.p.pid, label || '');
+    let done = 0, sent = 0, failed = [];
+    for (const x of S.p.sections) {
+      const sub = ids.filter(id => secOf(id) === x.sid);
+      for (let i = 0; i < sub.length; i += 15) {
+        const part = sub.slice(i, i + 15);
+        const r = await api('copyBatch', S.pin, f.id, part, many ? x.name : '').catch(() => ({ done: 0, failed: part }));
+        done += r.done; sent += part.length; failed = failed.concat(r.failed);
+        $('#eTxt').textContent = 'Copying ' + (many ? x.name + ' … ' : 'photos… ') + done + ' / ' + ids.length;
+        $('#eFill').style.width = (100 * sent / ids.length) + '%';
+      }
+    }
+    await api('finishExport', S.pin, S.p.pid, { name: f.name, url: f.url, count: done, label: label || '' });
+    S.p.exports = [{ name: f.name, url: f.url, count: done }].concat(S.p.exports || []);
+    area.innerHTML = '<div class="linkrow"><b>📁 ' + esc(f.name) + '</b> – ' + done + ' photos copied' + (many ? ' into one subfolder per section' : '') + (failed.length ? ' (' + failed.length + ' failed – try again)' : '') +
+      '<div class="mut" style="font-size:12.5px;margin:6px 0">It\'s next to your shoot folders in Drive. To download: open it → right-click the folder name → <b>Download</b> (Drive zips it).</div>' +
+      '<div class="lrow"><button class="pri" onclick="window.open(\'' + f.url + '\',\'_blank\')">Open folder in Drive</button></div></div>';
+  } catch(e){ area.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }
+  btn.disabled = false; S.busy = false;
+}
+$('#bRes').onclick = openResults;
+
+/* ===================== more menu ===================== */
+$('#bMore').onclick = () => {
+  const b = openModal('<h3>Project</h3>' +
+    '<div class="fld"><label>Project name</label><input id="mName" value="' + esc(S.p.name) + '"></div>' +
+    '<div class="fld"><label>Shoot type</label><select id="mType">' + TYPES.map(t => '<option' + (t === S.p.type ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></div>' +
+    '<div class="lrow" style="margin-bottom:10px"><button id="mSave" class="pri">Save</button></div>' +
+    '<div class="lrow" style="margin-bottom:10px"><button id="mRef">↻ Add newly uploaded photos from the section folders</button></div>' +
+    '<div class="lrow" style="margin-bottom:10px"><button id="mOpen">Open Drive folder (first section)</button></div>' +
+    '<div class="lrow"><button id="mDel" class="danger">Remove project from this app</button></div>' +
+    '<p class="mut" style="font-size:12px">Removing only deletes the culling data in this app. Your photos in Drive are not touched.</p>' +
+    '<div class="acts"><button onclick="closeModal()">Close</button></div>');
+  $('#mSave', b).onclick = () => saveSettings({ name: $('#mName').value.trim(), type: $('#mType').value }, false).then(() => renderAll());
+  $('#mOpen', b).onclick = () => window.open('https://drive.google.com/drive/folders/' + S.p.folderId, '_blank');
+  $('#mRef', b).onclick = async () => {
+    await flush(); $('#mRef').disabled = true; $('#mRef').textContent = 'Reading folder…';
+    try { const r = await api('refreshFolder', S.pin, S.p.pid); setProject(r); renderAll(); closeModal();
+      toast(r.added + ' new photo(s) added' + (r.removed ? ', ' + r.removed + ' removed' : '') + (r.added ? ' – run Auto-cull to rate them' : ''), 5000); }
+    catch(e){ toast(e.message, 5000); $('#mRef').disabled = false; }
+  };
+  $('#mDel', b).onclick = async () => {
+    if (!confirm('Remove "' + S.p.name + '" from the app? Client links will stop working. Photos in Drive stay as they are.')) return;
+    try { await api('deleteProject', S.pin, S.p.pid); closeModal(); S.p = null; S.pending = { r:{}, a:{} }; loadHome(); } catch(e){ toast(e.message, 5000); }
+  };
+};
+
+/* ===================== start ===================== */
+(function init(){
+  const saved = store.get('cull_pin');
+  if (saved) doLogin(saved, true); else show('login');
+})();
+</script>
+</body>
+</html>

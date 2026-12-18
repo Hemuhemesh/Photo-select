@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Photo Selection</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<script src="config.js"></script>
+
+<base target="_top">
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f0e0d;--pan:#1a1816;--pan2:#24211e;--line:#332f2a;--tx:#f3eee8;--mut:#a39a8f;--gold:#d9b26a;--ok:#3fbf7f;--bad:#e2685d;--may:#e9b949}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--pan2);border-radius:999px;padding:8px 14px}
+button:disabled{opacity:.45;cursor:default}
+.hidden{display:none!important}
+.mut{color:var(--mut)}
+.serif{font-family:"Cormorant Garamond",Georgia,serif}
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh}
+/* header */
+#hdr{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--bg);flex:0 0 auto}
+.brand{display:flex;flex-direction:column;min-width:0}
+.brand small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.brand b{font-family:"Cormorant Garamond",Georgia,serif;font-size:21px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp{flex:1}
+#undo{display:flex;align-items:center;gap:6px}
+#cnt{font-weight:600;padding:7px 12px;border-radius:999px;background:var(--pan2);border:1px solid var(--line);white-space:nowrap}
+#cnt.full{border-color:var(--gold);color:var(--gold)}
+#cnt.over{border-color:var(--bad);color:#ffb3ab}
+#cnt.shake{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-5px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
+#send{background:var(--gold);border-color:var(--gold);color:#1a1408;font-weight:600}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block;opacity:.7}
+.dot.busy{background:var(--may)}.dot.bad{background:var(--bad);opacity:1}
+/* tabs */
+#tabs{display:flex;gap:6px;padding:8px 14px;border-bottom:1px solid var(--line);overflow-x:auto;flex:0 0 auto}
+.tab{background:transparent;border-color:transparent;color:var(--mut);padding:6px 12px;font-size:14px}
+.tab.on{background:var(--pan2);border-color:var(--line);color:var(--tx)}
+.tab i{font-style:normal;margin-left:5px;font-size:12px;opacity:.8}
+/* main */
+#main{flex:1;display:flex;min-height:0}
+#gridv{flex:1;overflow:auto;padding:12px 14px 30px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.t{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#000;cursor:zoom-in}
+.t img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s,opacity .2s}
+.t:hover img{transform:scale(1.03)}
+.t.skip img{opacity:.35}
+.t.pick{box-shadow:0 0 0 3px var(--ok)}
+.t.maybe{box-shadow:0 0 0 3px var(--may)}
+.badge{position:absolute;top:8px;left:8px;width:26px;height:26px;border-radius:50%;display:none;align-items:center;justify-content:center;font-size:14px;font-weight:700}
+.t.pick .badge{display:flex;background:var(--ok);color:#06210f}
+.t.maybe .badge{display:flex;background:var(--may);color:#2a1d02}
+.t .nt{position:absolute;top:8px;right:8px;font-size:13px;display:none}
+.t.hasnote .nt{display:block}
+.tb{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:8px;padding:10px;background:linear-gradient(transparent,rgba(0,0,0,.7));opacity:0;transition:opacity .15s}
+.t:hover .tb{opacity:1}
+.tb button{width:38px;height:38px;padding:0;border-radius:50%;background:rgba(20,18,16,.85);font-size:16px}
+.tb .bp.on{background:var(--ok);border-color:var(--ok);color:#06210f}
+.tb .bm.on{background:var(--may);border-color:var(--may);color:#2a1d02}
+.tb .bs.on{background:var(--bad);border-color:var(--bad)}
+.empty{grid-column:1/-1;text-align:center;color:var(--mut);padding:50px 10px}
+/* tray (desktop) */
+#tray{width:280px;border-left:1px solid var(--line);background:var(--pan);display:flex;flex-direction:column;min-height:0}
+#tray h3{margin:0;padding:14px 14px 4px;font:600 22px "Cormorant Garamond",Georgia,serif}
+#tray .sub{padding:0 14px 10px;font-size:12.5px;color:var(--mut)}
+#trayList{flex:1;overflow:auto;padding:4px 14px 14px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;align-content:start;border:2px dashed transparent;margin:0 8px;border-radius:12px;transition:border-color .15s,background .15s}
+#trayList.over{border-color:var(--gold);background:rgba(217,178,106,.06)}
+.ti{position:relative;aspect-ratio:1;border-radius:6px;overflow:hidden;background:#000;cursor:grab}
+.ti img{width:100%;height:100%;object-fit:cover;display:block}
+.ti button{position:absolute;top:3px;right:3px;width:20px;height:20px;padding:0;font-size:11px;border-radius:50%;background:rgba(0,0,0,.75);opacity:0}
+.ti:hover button{opacity:1}
+.trayEmpty{grid-column:1/-1;text-align:center;color:var(--mut);font-size:13px;padding:30px 6px}
+#tray .foot{padding:12px 14px;border-top:1px solid var(--line)}
+#tray .foot button{width:100%}
+/* swipe */
+#swipe{flex:1;display:flex;flex-direction:column;min-height:0;padding:10px 12px 0}
+#deck{position:relative;flex:1;min-height:0}
+.card{position:absolute;inset:0;border-radius:18px;overflow:hidden;background:#000;box-shadow:0 10px 30px rgba(0,0,0,.5);touch-action:none;user-select:none;transition:transform .28s ease,opacity .28s}
+.card img{width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
+.card.back{transform:scale(.95) translateY(10px);opacity:.6}
+.card.in{animation:cin .28s ease}
+@keyframes cin{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
+.stamp{position:absolute;top:26px;padding:6px 14px;border:3px solid;border-radius:10px;font-weight:700;font-size:22px;letter-spacing:.08em;opacity:0;pointer-events:none}
+.s-pick{left:20px;color:var(--ok);border-color:var(--ok);transform:rotate(-12deg)}
+.s-skip{right:20px;color:var(--bad);border-color:var(--bad);transform:rotate(12deg)}
+.s-maybe{left:50%;top:auto;bottom:40px;transform:translateX(-50%);color:var(--may);border-color:var(--may)}
+.cardName{position:absolute;left:12px;bottom:10px;font-size:11px;color:#ddd;opacity:.6;text-shadow:0 1px 2px #000}
+.left{position:absolute;right:12px;bottom:10px;font-size:12px;color:#ddd;opacity:.75;text-shadow:0 1px 2px #000}
+#acts{display:flex;justify-content:center;align-items:center;gap:22px;padding:14px 0 12px;flex:0 0 auto}
+.ab{width:62px;height:62px;border-radius:50%;padding:0;font-size:26px;display:flex;align-items:center;justify-content:center;background:var(--pan);box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.ab.sm{width:50px;height:50px;font-size:20px}
+.ab.k{color:var(--bad);border-color:#5a2e29}.ab.m{color:var(--may);border-color:#5b4a1f}.ab.p{color:var(--ok);border-color:#1f5137}
+.fin{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;padding:20px}
+.fin h2{margin:0;font:600 30px "Cormorant Garamond",Georgia,serif}
+.fin .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+/* bottom nav (mobile) */
+#bnav{display:flex;border-top:1px solid var(--line);background:var(--pan);flex:0 0 auto;padding-bottom:env(safe-area-inset-bottom)}
+#bnav button{flex:1;border:none;border-radius:0;background:transparent;color:var(--mut);padding:10px 2px 9px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px}
+#bnav button b{font-size:17px;font-weight:400}
+#bnav button.on{color:var(--gold)}
+/* viewer */
+#viewer{position:fixed;inset:0;z-index:40;background:#050505;display:flex;flex-direction:column}
+#vwrap{flex:1;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;position:relative}
+#vwrap.zoomed{overflow:auto;display:block}
+#vimg{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in;user-select:none}
+#vwrap.zoomed #vimg{max-width:none;max-height:none;width:250%;cursor:zoom-out}
+.vnav{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:46px;padding:0;font-size:24px;background:rgba(20,18,16,.7);border:none;z-index:2}
+#vprev{left:10px}#vnext{right:10px}
+#vtop{display:flex;align-items:center;gap:10px;padding:10px 14px}
+#vtop .sp{font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vbar{display:flex;justify-content:center;gap:10px;padding:12px 10px calc(12px + env(safe-area-inset-bottom));flex-wrap:wrap}
+#vbar button{min-width:92px}
+#vbar .vp.on{background:var(--ok);border-color:var(--ok);color:#06210f;font-weight:600}
+#vbar .vm.on{background:var(--may);border-color:var(--may);color:#2a1d02;font-weight:600}
+#vbar .vs.on{background:var(--bad);border-color:var(--bad);font-weight:600}
+#vbar .vn.on{border-color:var(--gold);color:var(--gold)}
+/* overlays */
+.ov{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:18px}
+.ovb{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:24px;width:min(430px,100%);max-height:90vh;overflow:auto}
+.ovb h2{margin:0 0 4px;font:600 28px "Cormorant Garamond",Georgia,serif}
+.how{display:flex;flex-direction:column;gap:12px;margin:18px 0 20px}
+.how>div{display:flex;align-items:center;gap:14px}
+.how .ic{flex:0 0 46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;background:var(--pan2);border:1px solid var(--line)}
+.how b{display:block}
+.how span{font-size:13px;color:var(--mut)}
+.wide{width:100%;padding:12px;font-weight:600}
+.gold{background:var(--gold);border-color:var(--gold);color:#1a1408}
+textarea{width:100%;min-height:110px;background:var(--pan2);border:1px solid var(--line);border-radius:12px;color:var(--tx);font:inherit;padding:10px;margin:12px 0}
+.btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:90;background:#2a2622;border:1px solid var(--gold);color:var(--tx);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
+#loading,#fatal{position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;padding:20px}
+.spin{width:34px;height:34px;border:3px solid var(--line);border-top-color:var(--gold);border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#done{position:fixed;inset:0;overflow:auto;background:var(--bg);z-index:70;padding:40px 16px}
+#done .in{max-width:900px;margin:0 auto;text-align:center}
+#done h1{font:600 40px "Cormorant Garamond",Georgia,serif;margin:6px 0}
+#done .grid{margin-top:24px;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
+#done .t{cursor:default}
+/* mobile */
+body.mob #tray,body.mob #tabs{display:none}
+body:not(.mob) #bnav,body:not(.mob) #swipe{display:none!important}
+body.mob .brand b{font-size:18px}
+body.mob .grid{grid-template-columns:repeat(3,1fr);gap:4px}
+body.mob #gridv{padding:6px 6px 20px}
+body.mob .t{border-radius:4px}
+body.mob .t:hover img{transform:none}
+body.mob .tb{display:none}
+body.mob .badge{width:20px;height:20px;font-size:11px;top:4px;left:4px}
+body.mob #hdr{padding:8px 10px;gap:8px}
+body.mob #undo span{display:none}
+body.mob #vbar{gap:6px;flex-wrap:nowrap}
+body.mob #vbar button{min-width:0;flex:1;padding:9px 4px;font-size:13.5px}
+@media (max-width:380px){ body.mob .brand small{display:none} }
+#back{padding:6px 13px;font-size:18px;line-height:1}
+#home{flex:1;overflow:auto;padding:18px 16px 30px}
+.hhead,.hgrid,.hfoot{max-width:1100px;margin:0 auto}
+.hhead{margin-bottom:16px}
+.hhead h2{margin:0;font:600 30px "Cormorant Garamond",Georgia,serif}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.sc{background:var(--pan);border:1px solid var(--line);border-radius:16px;overflow:hidden;cursor:pointer;text-align:left;padding:0;display:flex;flex-direction:column;color:var(--tx)}
+.sc:hover{border-color:#4a4239}
+.sc .cv{aspect-ratio:16/10;background:#000;overflow:hidden}
+.sc .cv img{width:100%;height:100%;object-fit:cover;display:block}
+.sc .bd{padding:12px 14px 14px;display:flex;flex-direction:column;gap:7px;min-width:0}
+.sc h3{margin:0;font:600 22px "Cormorant Garamond",Georgia,serif}
+.sc .meta{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mut)}
+.sc .meta b{color:var(--tx)}
+.pbar{height:6px;background:var(--pan2);border-radius:9px;overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--ok)}
+.sc .rq{font-size:12.5px;color:var(--may)}
+.sc .ask{align-self:flex-start;font-size:12.5px;padding:5px 10px;border-color:#5b4a1f;color:var(--may);background:transparent}
+.hfoot{margin-top:18px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.secl{display:flex;flex-direction:column;gap:6px;margin:14px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--pan2)}
+.secl div{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.secl span{color:var(--mut);white-space:nowrap}
+input.num{width:100%;background:var(--pan2);border:1px solid var(--line);border-radius:12px;color:var(--tx);font:inherit;font-size:18px;padding:10px;margin-top:14px}
+.lnk{background:transparent;border:0;color:var(--may);font-size:12.5px;padding:8px 0 0;width:100%}
+.sumr{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}
+#done h3{font:600 22px "Cormorant Garamond",Georgia,serif;margin:26px 0 0;text-align:left}
+body.at-home #tabs,body.at-home #bnav,body.at-home #tray,body.at-home #swipe,body.at-home #gridv{display:none!important}
+body.mob .hgrid{grid-template-columns:1fr;gap:10px}
+body.mob .sc{flex-direction:row}
+body.mob .sc .cv{width:118px;aspect-ratio:auto;flex:none}
+body.mob .sc h3{font-size:19px}
+body.mob #home{padding:14px 12px 24px}
+</style>
+</head>
+<body>
+<div id="loading"><div class="spin"></div><div class="mut">Loading your photos…</div></div>
+<div id="fatal" class="hidden"></div>
+
+<div id="app" class="hidden">
+  <header id="hdr">
+    <button id="back" class="hidden" title="All sections">‹</button>
+    <div class="brand"><small id="studio"></small><b id="pname"></b></div>
+    <span class="sp"></span>
+    <button id="undo" title="Undo (Ctrl+Z)" disabled>↺ <span>Undo</span></button>
+    <div id="cnt"></div>
+    <button id="send">Send</button>
+    <span class="dot" id="dot" title="Saved"></span>
+  </header>
+  <nav id="tabs"></nav>
+  <div id="main">
+    <section id="home" class="hidden"></section>
+    <section id="swipe">
+      <div id="deck"></div>
+      <div id="acts">
+        <button class="ab k" id="aSkip" title="Skip">✕</button>
+        <button class="ab sm m" id="aMaybe" title="Maybe">?</button>
+        <button class="ab p" id="aPick" title="Add to album">♥</button>
+      </div>
+    </section>
+    <section id="gridv" class="hidden"><div class="grid" id="grid"></div></section>
+    <aside id="tray">
+      <h3>Your album</h3>
+      <div class="sub" id="traySub"></div>
+      <div id="trayList"></div>
+      <div class="foot"><button class="gold wide" id="send2">Send my selection</button><button class="lnk" id="askMore">Need more than the limit? Ask for more</button></div>
+    </aside>
+  </div>
+  <nav id="bnav">
+    <button data-t="swipe"><b>❤︎</b>Swipe</button>
+    <button data-t="pick"><b>▦</b><span>Album</span></button>
+    <button data-t="maybe"><b>?</b><span>Maybe</span></button>
+    <button data-t="skip"><b>✕</b><span>Skipped</span></button>
+  </nav>
+</div>
+
+<div id="viewer" class="hidden">
+  <div id="vtop"><button id="vclose">✕</button><span class="sp" id="vinfo"></span></div>
+  <div id="vwrap"><img id="vimg" alt=""><button class="vnav" id="vprev">‹</button><button class="vnav" id="vnext">›</button></div>
+  <div id="vbar">
+    <button class="vp" id="vPick">♥ Album</button>
+    <button class="vm" id="vMaybe">? Maybe</button>
+    <button class="vs" id="vSkip">✕ Skip</button>
+    <button class="vn" id="vNote">💬 Note</button>
+  </div>
+</div>
+
+<div id="ovl" class="ov hidden"><div class="ovb" id="ovb"></div></div>
+<div id="toast"></div>
+<div id="done" class="hidden"></div>
+
+<script>
+const TOKEN = (new URLSearchParams(location.search).get('g') || '').replace(/[^A-Za-z0-9_-]/g, '');
+const STUDIO = window.STUDIO_NAME || 'Photo Selection';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const T1 = (id, w) => 'https://lh3.googleusercontent.com/d/' + id + '=w' + w;
+const T2 = (id, w) => 'https://drive.google.com/thumbnail?id=' + id + '&sz=w' + w;
+function imgErr(img){ if (!img.dataset.f) { img.dataset.f = 1; img.src = T2(img.dataset.id, img.dataset.w); } }
+function img(id, w, extra){ return '<img data-id="' + id + '" data-w="' + w + '" src="' + T1(id, w) + '" onerror="imgErr(this)" draggable="false" ' + (extra || '') + '>'; }
+const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
+function api(fn){
+  const args = Array.prototype.slice.call(arguments, 1);
+  const url = window.API_URL || '';
+  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url) && !window.API_ALLOW_ANY)
+    return Promise.reject(new Error('Setup needed: paste your Apps Script web app URL into config.js'));
+  const call = () => fetch(url, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) });
+  return call().catch(() => new Promise(r => setTimeout(r, 1200)).then(call))      // one retry on a network blip
+    .then(r => { if (!r.ok) throw new Error('Server error ' + r.status); return r.text(); })
+    .then(t => {
+      let j; try { j = JSON.parse(t); } catch (e) { throw new Error('No answer from the Apps Script API. Check it is deployed as Web app → Anyone, as a New version.'); }
+      if (!j.ok) throw new Error(j.error || 'Server error');
+      return j.result;
+    });
+}
+let toastT;
+function toast(m, ms){ const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms || 2400); }
+
+/* ---------------- state ---------------- */
+const S = { d: null, ph: {}, st: {}, notes: {}, hist: [], top: null, tab: null, sec: null, mob: null, saveT: null, saving: false, dirty: false,
+            vlist: [], vi: 0 };
+const SEC = {};
+const LBL = { pick: 'Album', maybe: 'Maybe', skip: 'Skipped' };
+const multi = () => S.d.sections.length > 1;
+const cur = () => SEC[S.sec];
+const secOf = id => (S.ph[id] || {}).s;
+const cnt = (k, sid) => S.d.photos.reduce((c, p) => c + ((!sid || p.s === sid) && S.st[p.id] === k ? 1 : 0), 0);
+const count = k => cnt(k, S.sec);
+const listOf = k => S.d.photos.filter(p => (!S.sec || p.s === S.sec) && (k === 'all' ? true : k === 'todo' ? !S.st[p.id] : S.st[p.id] === k)).map(p => p.id);
+const nameOf = id => (S.ph[id] || {}).n || '';
+const reqFor = sid => (S.d.requests || []).find(r => r.sid === sid);
+const studioName = () => S.d.studio || STUDIO;
+
+/* ---------------- load ---------------- */
+async function load(){
+  if (!TOKEN) { $('#loading').classList.add('hidden'); $('#fatal').classList.remove('hidden'); $('#fatal').innerHTML = '<div class="serif" style="font-size:28px">' + esc(STUDIO) + '</div><div class="mut">Please open the selection link your photographer sent you.</div>'; return; }
+  try {
+    const d = await api('clientLoad', TOKEN);
+    S.d = d; S.ph = {}; d.photos.forEach(p => S.ph[p.id] = p);
+    d.sections.forEach(x => SEC[x.sid] = x);
+    S.st = {}; d.skips.forEach(id => S.st[id] = 'skip'); d.maybeList.forEach(id => S.st[id] = 'maybe'); d.picks.forEach(id => S.st[id] = 'pick');
+    S.notes = d.notes || {};
+    $('#loading').classList.add('hidden');
+    if (d.submitted) { showDone(); return; }
+    if (!d.photos.length) { $('#fatal').classList.remove('hidden'); $('#fatal').innerHTML = '<div class="serif" style="font-size:28px">No photos yet</div><div class="mut">Your photographer hasn\'t added photos to this link yet.</div>'; return; }
+    $('#app').classList.remove('hidden');
+    document.title = d.project + ' – ' + studioName();
+    if (!d.maybe) { $('#aMaybe').classList.add('hidden'); $('#vMaybe').classList.add('hidden'); document.querySelector('#bnav [data-t=maybe]').classList.add('hidden'); }
+    S.sec = multi() ? null : d.sections[0].sid;
+    setMode(true);
+    if (!store.get('intro_' + TOKEN)) showIntro();
+  } catch(e){
+    $('#loading').classList.add('hidden');
+    $('#fatal').classList.remove('hidden');
+    $('#fatal').innerHTML = '<div class="serif" style="font-size:28px">Link not available</div><div class="mut">' + esc(e.message) + '</div>';
+  }
+}
+
+function setMode(force){
+  const mob = window.innerWidth < 820;
+  if (!force && mob === S.mob) return;
+  S.mob = mob; document.body.classList.toggle('mob', mob);
+  if (!S.tab || force || (mob && (S.tab === 'all' || S.tab === 'todo')) || (!mob && S.tab === 'swipe')) S.tab = mob ? 'swipe' : 'todo';
+  render();
+}
+window.addEventListener('resize', () => { if (S.d && !S.d.submitted) setMode(false); });
+function enterSection(sid){ S.sec = sid; S.tab = S.mob ? 'swipe' : 'todo'; S.top = null; render(); $('#gridv').scrollTop = 0; }
+function goHome(){ if (!multi()) return; S.sec = null; render(); }
+$('#back').onclick = goHome;
+
+/* ---------------- intro (shown once) ---------------- */
+function showIntro(){
+  const nm = S.d.name ? ' ' + esc(S.d.name) : '';
+  const items = S.mob ? [
+    ['♥', 'Swipe right', 'Add the photo to your album'],
+    ['✕', 'Swipe left', 'Skip it'],
+    S.d.maybe ? ['?', 'Swipe up', 'Not sure – keep it in Maybe'] : null,
+    ['↺', 'Undo (top)', 'Bring back the last photo'],
+    ['▦', 'Album / Maybe / Skipped', 'Tabs at the bottom to review and change']
+  ] : [
+    ['✓', 'Tick a photo', 'or drag it into "Your album" on the right'],
+    ['⤢', 'Click a photo', 'to see it big. ← → to move, Space to add/remove'],
+    S.d.maybe ? ['?', 'Maybe', 'Keep photos you\'re unsure about for later (M)'] : null,
+    ['↺', 'Undo (top)', 'Ctrl+Z also works']
+  ];
+  const secs = S.d.sections;
+  const sub = multi()
+    ? 'Your ' + esc((S.d.type || 'photo').toLowerCase()) + ' photos are in ' + secs.length + ' sections. Each one has its own limit:'
+    : 'Choose up to <b style="color:var(--tx)">' + secs[0].limit + ' photos</b> for your ' + esc((S.d.type || 'photo').toLowerCase()) + ' album from ' + secs[0].total + ' photos.';
+  $('#ovb').innerHTML = '<h2>Hi' + nm + ' 👋</h2><div class="mut">' + sub + '</div>' +
+    (multi() ? '<div class="secl">' + secs.map(x => '<div><b>' + esc(x.name) + '</b><span>up to ' + x.limit + ' of ' + x.total + '</span></div>').join('') + '</div>' : '') +
+    '<div class="how">' + items.filter(Boolean).map(i => '<div><div class="ic">' + i[0] + '</div><div><b>' + i[1] + '</b><span>' + i[2] + '</span></div></div>').join('') + '</div>' +
+    '<button class="gold wide" id="introGo">Start selecting</button>';
+  $('#ovl').classList.remove('hidden');
+  $('#introGo').onclick = () => { store.set('intro_' + TOKEN, '1'); $('#ovl').classList.add('hidden'); };
+}
+
+/* ---------------- decisions ---------------- */
+function decide(id, to, noHist){
+  const from = S.st[id] || null;
+  if (from === to) return true;
+  if (to === 'pick') { const sid = secOf(id); if (cnt('pick', sid) >= SEC[sid].limit) { limitHit(sid); return false; } }
+  if (to) S.st[id] = to; else delete S.st[id];
+  if (!noHist) S.hist.push({ id: id, from: from, to: to });
+  changed(id);
+  return true;
+}
+function limitHit(sid){
+  const c = $('#cnt'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake');
+  const x = SEC[sid], rq = reqFor(sid);
+  $('#ovb').innerHTML = '<h2>Album full</h2><div class="mut" style="margin-top:6px">You\'ve picked ' + x.limit + ' of ' + x.limit + ' photos' + (multi() ? ' in <b style="color:var(--tx)">' + esc(x.name) + '</b>' : '') + '. Remove one to add another' +
+    (rq ? '.<br><br>You asked for <b style="color:var(--tx)">+' + rq.more + '</b> more – ' + esc(studioName()) + ' will approve it soon. Open this link again after that.' : ', or ask ' + esc(studioName()) + ' for more.') + '</div>' +
+    '<div class="btns" style="margin-top:18px"><button id="lhOk">OK</button>' + (rq ? '' : '<button class="gold" id="lhReq">Request more</button>') + '</div>';
+  $('#ovl').classList.remove('hidden');
+  $('#lhOk').onclick = () => $('#ovl').classList.add('hidden');
+  if ($('#lhReq')) $('#lhReq').onclick = () => openRequest(sid);
+}
+function openRequest(sid){
+  const x = SEC[sid];
+  $('#ovb').innerHTML = '<h2>Ask for more photos</h2><div class="mut" style="margin-top:6px">' + (multi() ? '<b style="color:var(--tx)">' + esc(x.name) + '</b> – y' : 'Y') + 'our limit is ' + x.limit + '. How many more photos do you need?</div>' +
+    '<input id="rqN" class="num" type="number" min="1" value="10">' +
+    '<textarea id="rqNote" maxlength="300" placeholder="Message to ' + esc(studioName()) + ' (optional)"></textarea>' +
+    '<div class="btns"><button id="rqX">Cancel</button><button class="gold" id="rqGo">Send request</button></div>';
+  $('#ovl').classList.remove('hidden');
+  $('#rqX').onclick = () => $('#ovl').classList.add('hidden');
+  $('#rqGo').onclick = async () => {
+    const more = parseInt($('#rqN').value, 10);
+    if (!(more > 0)) { toast('Enter how many more photos you need'); return; }
+    $('#rqGo').disabled = true; $('#rqGo').textContent = 'Sending…';
+    try {
+      await api('clientRequest', TOKEN, sid, more, $('#rqNote').value);
+      S.d.requests = (S.d.requests || []).filter(r => r.sid !== sid).concat([{ sid: sid, more: more }]);
+      $('#ovl').classList.add('hidden');
+      toast('Request sent. Once ' + studioName() + ' approves, open this link again to get the new limit.', 5000);
+      if (!S.sec) renderHome();
+    } catch(e){ $('#rqGo').disabled = false; $('#rqGo').textContent = 'Send request'; toast(e.message, 4000); }
+  };
+}
+$('#askMore').onclick = () => { if (S.sec) openRequest(S.sec); };
+function undo(){
+  const h = S.hist.pop(); if (!h) return;
+  if (h.from) S.st[h.id] = h.from; else delete S.st[h.id];
+  const sid = secOf(h.id);
+  if (sid !== S.sec) { S.sec = sid; if (!S.tab) S.tab = S.mob ? 'swipe' : 'todo'; }
+  if (!h.from) S.top = h.id;
+  dirty(); render(true);
+}
+$('#undo').onclick = undo;
+function changed(id){
+  dirty();
+  renderCounts();
+  updateTile(id);
+  if (!S.mob && S.sec) renderTray();
+  if (!$('#viewer').classList.contains('hidden')) renderViewer();
+}
+
+/* ---------------- saving ---------------- */
+function payload(){
+  const o = { picks: [], maybe: [], skips: [], notes: S.notes };
+  S.d.photos.forEach(p => { const s = S.st[p.id]; if (s === 'pick') o.picks.push(p.id); else if (s === 'maybe') o.maybe.push(p.id); else if (s === 'skip') o.skips.push(p.id); });
+  return o;
+}
+function dirty(){ S.dirty = true; $('#dot').className = 'dot busy'; clearTimeout(S.saveT); S.saveT = setTimeout(save, 900); }
+async function save(){
+  clearTimeout(S.saveT);
+  if (!S.dirty) return;
+  if (S.saving) { S.saveT = setTimeout(save, 600); return; }
+  S.saving = true; S.dirty = false;
+  try {
+    const r = await api('clientSave', TOKEN, payload());
+    if (r.submitted) { location.reload(); return; }
+    if (r.limits) { let ch = false; Object.keys(r.limits).forEach(sid => { if (SEC[sid] && SEC[sid].limit !== r.limits[sid]) { SEC[sid].limit = r.limits[sid]; ch = true; } }); if (ch) { renderCounts(); if (!S.sec) renderHome(); } }
+    $('#dot').className = S.dirty ? 'dot busy' : 'dot';
+  } catch(e){ S.dirty = true; $('#dot').className = 'dot bad'; S.saveT = setTimeout(save, 4000); }
+  S.saving = false;
+}
+window.addEventListener('beforeunload', e => { if (S.dirty || S.saving) { save(); e.preventDefault(); e.returnValue = ''; } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && S.dirty) save(); });
+
+/* ---------------- render ---------------- */
+function render(anim){
+  const home = !S.sec;
+  document.body.classList.toggle('at-home', home);
+  $('#back').classList.toggle('hidden', home || !multi());
+  $('#studio').textContent = home || !multi() ? studioName() : S.d.project;
+  $('#pname').textContent = home || !multi() ? S.d.project : cur().name;
+  $('#home').classList.toggle('hidden', !home);
+  renderCounts();
+  if (home) { renderHome(); return; }
+  renderTabs();
+  const sw = S.tab === 'swipe';
+  $('#swipe').classList.toggle('hidden', !sw);
+  $('#gridv').classList.toggle('hidden', sw);
+  if (sw) renderDeck(anim); else renderGrid();
+  if (!S.mob) renderTray();
+}
+function renderHome(){
+  const total = cnt('pick');
+  $('#home').innerHTML = '<div class="hhead"><h2>Choose your album photos</h2><div class="mut">Open each section and pick your favourites – every section has its own limit.</div></div>' +
+    '<div class="hgrid">' + S.d.sections.map(x => {
+      const p = cnt('pick', x.sid), seen = p + cnt('maybe', x.sid) + cnt('skip', x.sid), left = x.total - seen;
+      const cover = (S.d.photos.find(ph => ph.s === x.sid) || {}).id;
+      const rq = reqFor(x.sid), pct = Math.min(100, 100 * p / x.limit);
+      const col = p > x.limit ? 'background:var(--bad)' : p === x.limit ? 'background:var(--gold)' : '';
+      return '<div class="sc" role="button" tabindex="0" data-sid="' + x.sid + '"><div class="cv">' + (cover ? img(cover, 600, 'loading="lazy"') : '') + '</div><div class="bd">' +
+        '<h3>' + esc(x.name) + '</h3>' +
+        '<div class="meta"><span>♥ <b>' + p + '</b> / ' + x.limit + '</span><span>' + (left > 0 ? left + ' to review' : 'All reviewed ✓') + '</span></div>' +
+        '<div class="pbar"><i style="width:' + pct + '%;' + col + '"></i></div>' +
+        (rq ? '<div class="rq">Asked for +' + rq.more + ' more – waiting for approval</div>' : (p >= x.limit ? '<button class="ask" data-ask="' + x.sid + '">Ask for more</button>' : '')) +
+        '</div></div>';
+    }).join('') + '</div>' +
+    '<div class="hfoot"><span class="mut">' + total + ' photo' + (total === 1 ? '' : 's') + ' selected in all</span><button class="gold" id="homeSend">Send my selection</button></div>';
+  $('#home').querySelectorAll('.sc').forEach(c => {
+    c.onclick = e => { const a = e.target.closest('[data-ask]'); if (a) { openRequest(a.dataset.ask); return; } enterSection(c.dataset.sid); };
+    c.onkeydown = e => { if (e.key === 'Enter') enterSection(c.dataset.sid); };
+  });
+  $('#homeSend').onclick = openSend;
+}
+function renderCounts(){
+  const c = $('#cnt');
+  if (!S.sec) { c.innerHTML = '♥ ' + cnt('pick'); c.className = ''; }
+  else {
+    const p = count('pick'), lim = cur().limit;
+    c.innerHTML = '♥ ' + p + ' / ' + lim;
+    c.className = p > lim ? 'over' : p === lim ? 'full' : '';
+    if ($('#traySub')) $('#traySub').textContent = p + ' of ' + lim + ' selected' + (p > lim ? ' – remove ' + (p - lim) : p === lim ? ' – album full' : '');
+  }
+  $('#undo').disabled = !S.hist.length;
+  const tabsMob = { pick: count('pick'), maybe: count('maybe'), skip: count('skip') };
+  document.querySelectorAll('#bnav button').forEach(b => {
+    b.classList.toggle('on', b.dataset.t === S.tab);
+    const sp = b.querySelector('span'); if (sp && tabsMob[b.dataset.t] != null) sp.textContent = LBL[b.dataset.t] + ' ' + tabsMob[b.dataset.t];
+  });
+  document.querySelectorAll('#tabs .tab i').forEach(i => { i.textContent = listOf(i.dataset.k).length; });
+}
+function renderTabs(){
+  const T = [['todo','To review'], ['all','All photos'], ['pick','Album'], ['maybe','Maybe'], ['skip','Skipped']].filter(t => S.d.maybe || t[0] !== 'maybe');
+  $('#tabs').innerHTML = T.map(t => '<button class="tab' + (S.tab === t[0] ? ' on' : '') + '" data-t="' + t[0] + '">' + t[1] + '<i data-k="' + t[0] + '">' + listOf(t[0]).length + '</i></button>').join('');
+  document.querySelectorAll('#tabs .tab').forEach(b => b.onclick = () => { S.tab = b.dataset.t; render(); });
+}
+document.querySelectorAll('#bnav button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; render(); });
+
+/* grid */
+function tileCls(id){ const s = S.st[id]; return 't' + (s ? ' ' + s : '') + (S.notes[id] ? ' hasnote' : ''); }
+function renderGrid(){
+  const ids = listOf(S.tab);
+  S.gridIds = ids;
+  if (!ids.length) {
+    const msg = { pick: 'No photos in your album yet.', maybe: 'Nothing in Maybe.', skip: 'No skipped photos.', todo: 'You\'ve gone through every photo here 🎉', all: 'No photos.' }[S.tab];
+    $('#grid').innerHTML = '<div class="empty">' + msg + (S.tab === 'todo' && multi() ? '<br><br><button class="gold" onclick="goHome()">Back to all sections</button>' : '') + '</div>'; return;
+  }
+  $('#grid').innerHTML = ids.map((id, i) =>
+    '<div class="' + tileCls(id) + '" data-id="' + id + '" data-i="' + i + '" draggable="' + (!S.mob) + '">' +
+    img(id, S.mob ? 360 : 500, 'loading="lazy"') + '<span class="badge">' + (S.st[id] === 'maybe' ? '?' : '✓') + '</span><span class="nt">💬</span>' +
+    '<div class="tb"><button class="bp" title="Add to album">✓</button>' + (S.d.maybe ? '<button class="bm" title="Maybe">?</button>' : '') + '<button class="bs" title="Skip">✕</button></div></div>').join('');
+  ids.forEach(updateTileBtns);
+}
+function updateTileBtns(id){
+  const el = document.querySelector('#grid .t[data-id="' + id + '"]'); if (!el) return;
+  const s = S.st[id];
+  const q = c => el.querySelector(c);
+  if (q('.bp')) q('.bp').classList.toggle('on', s === 'pick');
+  if (q('.bm')) q('.bm').classList.toggle('on', s === 'maybe');
+  if (q('.bs')) q('.bs').classList.toggle('on', s === 'skip');
+}
+function updateTile(id){
+  const el = document.querySelector('#grid .t[data-id="' + id + '"]'); if (!el) return;
+  el.className = tileCls(id);
+  el.querySelector('.badge').textContent = S.st[id] === 'maybe' ? '?' : '✓';
+  updateTileBtns(id);
+}
+$('#grid').addEventListener('click', e => {
+  const t = e.target.closest('.t'); if (!t) return;
+  const id = t.dataset.id;
+  const b = e.target.closest('button');
+  if (b) {
+    const s = S.st[id] || null;
+    if (b.classList.contains('bp')) decide(id, s === 'pick' ? null : 'pick');
+    else if (b.classList.contains('bm')) decide(id, s === 'maybe' ? null : 'maybe');
+    else if (b.classList.contains('bs')) decide(id, s === 'skip' ? null : 'skip');
+    return;
+  }
+  openViewer(S.gridIds, +t.dataset.i);
+});
+/* drag & drop (desktop) */
+$('#grid').addEventListener('dragstart', e => { const t = e.target.closest('.t'); if (t) { e.dataTransfer.setData('text/plain', 'add:' + t.dataset.id); e.dataTransfer.effectAllowed = 'move'; } });
+const tl = $('#trayList');
+tl.addEventListener('dragover', e => { e.preventDefault(); tl.classList.add('over'); });
+tl.addEventListener('dragleave', () => tl.classList.remove('over'));
+tl.addEventListener('drop', e => { e.preventDefault(); tl.classList.remove('over'); const v = e.dataTransfer.getData('text/plain') || ''; if (v.indexOf('add:') === 0) decide(v.slice(4), 'pick'); });
+tl.addEventListener('dragstart', e => { const t = e.target.closest('.ti'); if (t) e.dataTransfer.setData('text/plain', 'rem:' + t.dataset.id); });
+const gv = $('#gridv');
+gv.addEventListener('dragover', e => { e.preventDefault(); });
+gv.addEventListener('drop', e => { e.preventDefault(); const v = e.dataTransfer.getData('text/plain') || ''; if (v.indexOf('rem:') === 0) decide(v.slice(4), null); });
+tl.addEventListener('click', e => {
+  const t = e.target.closest('.ti'); if (!t) return;
+  if (e.target.closest('button')) { decide(t.dataset.id, null); return; }
+  const ids = listOf('pick'); openViewer(ids, ids.indexOf(t.dataset.id));
+});
+function renderTray(){
+  const ids = listOf('pick');
+  tl.innerHTML = ids.length ? ids.map(id => '<div class="ti" data-id="' + id + '" draggable="true">' + img(id, 200, 'loading="lazy"') + '<button title="Remove">✕</button></div>').join('')
+    : '<div class="trayEmpty">Drag photos here<br>or tick ✓ on a photo</div>';
+  const rq = S.sec && reqFor(S.sec);
+  $('#askMore').textContent = rq ? 'Asked for +' + rq.more + ' more – waiting for approval' : 'Need more than ' + (S.sec ? cur().limit : '') + '? Ask for more';
+  $('#askMore').disabled = !!rq;
+  renderCounts();
+}
+
+/* ---------------- swipe deck (phone) ---------------- */
+function queue(){
+  const q = listOf('todo');
+  if (S.top && !S.st[S.top] && secOf(S.top) === S.sec) { const i = q.indexOf(S.top); if (i > 0) { q.splice(i, 1); q.unshift(S.top); } }
+  return q;
+}
+function renderDeck(anim){
+  const q = queue(), deck = $('#deck');
+  $('#acts').style.visibility = q.length ? 'visible' : 'hidden';
+  if (!q.length) {
+    const p = count('pick'), m = count('maybe'), total = listOf('all').length;
+    deck.innerHTML = '<div class="fin"><h2>All ' + total + ' photos' + (multi() ? ' in ' + esc(cur().name) : '') + ' seen 🎉</h2>' +
+      '<div class="mut">Album: <b style="color:var(--tx)">' + p + ' / ' + cur().limit + '</b>' + (m ? ' · Maybe: ' + m : '') + '</div>' +
+      '<div class="row">' + (m ? '<button data-go="maybe">Review Maybe (' + m + ')</button>' : '') + '<button data-go="pick">Review Album</button></div>' +
+      (multi() ? '<button class="gold" id="finNext" style="margin-top:6px">Back to all sections</button>' : '<button class="gold" id="finSend" style="margin-top:6px">Send my selection</button>') + '</div>';
+    deck.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { S.tab = b.dataset.go; render(); });
+    if ($('#finSend')) $('#finSend').onclick = openSend;
+    if ($('#finNext')) $('#finNext').onclick = goHome;
+    return;
+  }
+  deck.innerHTML = (q[1] ? '<div class="card back" data-id="' + q[1] + '">' + img(q[1], 1600) + '</div>' : '') +
+    '<div class="card front' + (anim ? ' in' : '') + '" data-id="' + q[0] + '">' + img(q[0], 1600) +
+    '<div class="stamp s-pick">ALBUM</div><div class="stamp s-skip">SKIP</div><div class="stamp s-maybe">MAYBE</div>' +
+    '<span class="left">' + q.length + ' left</span></div>';
+  q.slice(2, 5).forEach(id => { const im = new Image(); im.src = T1(id, 1600); });
+  attachDrag(deck.querySelector('.card.front'));
+}
+function attachDrag(card){
+  let sx = 0, sy = 0, dx = 0, dy = 0, down = false, moved = false;
+  const stamps = { p: card.querySelector('.s-pick'), s: card.querySelector('.s-skip'), m: card.querySelector('.s-maybe') };
+  card.addEventListener('pointerdown', e => { down = true; moved = false; sx = e.clientX; sy = e.clientY; dx = dy = 0; card.setPointerCapture(e.pointerId); card.style.transition = 'none'; });
+  card.addEventListener('pointermove', e => {
+    if (!down) return;
+    dx = e.clientX - sx; dy = e.clientY - sy;
+    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
+    card.style.transform = 'translate(' + dx + 'px,' + dy + 'px) rotate(' + (dx / 18) + 'deg)';
+    stamps.p.style.opacity = Math.max(0, Math.min(1, dx / 110));
+    stamps.s.style.opacity = Math.max(0, Math.min(1, -dx / 110));
+    stamps.m.style.opacity = S.d.maybe && Math.abs(dx) < 70 ? Math.max(0, Math.min(1, -dy / 120)) : 0;
+  });
+  const end = () => {
+    if (!down) return; down = false; card.style.transition = '';
+    const W = Math.min(120, window.innerWidth * 0.25);
+    if (dx > W) fling(card, 'pick');
+    else if (dx < -W) fling(card, 'skip');
+    else if (S.d.maybe && dy < -120 && Math.abs(dx) < 90) fling(card, 'maybe');
+    else { card.style.transform = ''; Object.values(stamps).forEach(s => s.style.opacity = 0); if (!moved) openViewer([card.dataset.id], 0, true); }
+  };
+  card.addEventListener('pointerup', end);
+  card.addEventListener('pointercancel', () => { down = false; card.style.transition = ''; card.style.transform = ''; Object.values(stamps).forEach(s => s.style.opacity = 0); });
+}
+function fling(card, to){
+  if (!card) return;
+  const id = card.dataset.id;
+  if (to === 'pick' && cnt('pick', secOf(id)) >= SEC[secOf(id)].limit) {
+    card.style.transform = ''; card.querySelectorAll('.stamp').forEach(s => s.style.opacity = 0); limitHit(secOf(id)); return;
+  }
+  const tf = { pick: 'translate(140vw,-10vh) rotate(28deg)', skip: 'translate(-140vw,-10vh) rotate(-28deg)', maybe: 'translate(0,-130vh)' }[to];
+  const st = card.querySelector(to === 'pick' ? '.s-pick' : to === 'skip' ? '.s-skip' : '.s-maybe'); if (st) st.style.opacity = 1;
+  card.style.transform = tf; card.style.opacity = '0';
+  S.top = null;
+  setTimeout(() => { decide(id, to); renderDeck(); }, 220);
+}
+const front = () => document.querySelector('#deck .card.front');
+$('#aPick').onclick = () => fling(front(), 'pick');
+$('#aSkip').onclick = () => fling(front(), 'skip');
+$('#aMaybe').onclick = () => fling(front(), 'maybe');
+
+/* ---------------- viewer ---------------- */
+function openViewer(ids, i, fromDeck){
+  if (!ids.length) return;
+  S.vlist = ids.slice(); S.vi = Math.max(0, i); S.vFromDeck = !!fromDeck;
+  $('#viewer').classList.remove('hidden'); renderViewer();
+}
+function closeViewer(){
+  $('#viewer').classList.add('hidden'); $('#vwrap').classList.remove('zoomed');
+  if (!S.sec) return;
+  if (S.tab === 'swipe') renderDeck(); else renderGrid();
+}
+function renderViewer(){
+  const id = S.vlist[S.vi]; if (!id) { closeViewer(); return; }
+  const im = $('#vimg');
+  if (im.dataset.id !== id) { im.dataset.id = id; im.dataset.w = 2000; delete im.dataset.f; im.src = T1(id, 2000); $('#vwrap').classList.remove('zoomed'); }
+  const s = S.st[id];
+  $('#vinfo').textContent = (S.vlist.length > 1 ? (S.vi + 1) + ' / ' + S.vlist.length + ' · ' : '') + nameOf(id) + (s ? ' · ' + LBL[s] : '');
+  $('#vPick').classList.toggle('on', s === 'pick'); $('#vPick').textContent = s === 'pick' ? '♥ In album' : '♥ Album';
+  $('#vMaybe').classList.toggle('on', s === 'maybe');
+  $('#vSkip').classList.toggle('on', s === 'skip');
+  $('#vNote').classList.toggle('on', !!S.notes[id]);
+  $('#vprev').style.visibility = S.vi > 0 ? 'visible' : 'hidden';
+  $('#vnext').style.visibility = S.vi < S.vlist.length - 1 ? 'visible' : 'hidden';
+  [S.vi + 1, S.vi - 1].forEach(k => { const x = S.vlist[k]; if (x) { const p = new Image(); p.src = T1(x, 2000); } });
+}
+function vMove(d){ const n = S.vi + d; if (n >= 0 && n < S.vlist.length) { S.vi = n; renderViewer(); } }
+function vSet(to){
+  const id = S.vlist[S.vi]; const cur0 = S.st[id] || null;
+  const ok = decide(id, cur0 === to ? null : to);
+  if (ok && S.vFromDeck) { closeViewer(); return; }
+  if (ok && cur0 !== to && !S.mob && S.vi < S.vlist.length - 1) setTimeout(() => vMove(1), 150);
+}
+$('#vprev').onclick = () => vMove(-1); $('#vnext').onclick = () => vMove(1);
+$('#vclose').onclick = closeViewer;
+$('#vPick').onclick = () => vSet('pick'); $('#vMaybe').onclick = () => vSet('maybe'); $('#vSkip').onclick = () => vSet('skip');
+$('#vNote').onclick = () => openNote(S.vlist[S.vi]);
+$('#vimg').addEventListener('click', e => {
+  const w = $('#vwrap'), im = $('#vimg');
+  if (w.classList.contains('zoomed')) { w.classList.remove('zoomed'); return; }
+  const r = im.getBoundingClientRect(); const fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+  w.classList.add('zoomed');
+  requestAnimationFrame(() => { w.scrollLeft = fx * im.offsetWidth - w.clientWidth / 2; w.scrollTop = fy * im.offsetHeight - w.clientHeight / 2; });
+});
+let vsx = null;
+$('#vwrap').addEventListener('touchstart', e => { if (!$('#vwrap').classList.contains('zoomed')) vsx = e.touches[0].clientX; }, { passive: true });
+$('#vwrap').addEventListener('touchend', e => { if (vsx == null) return; const dx = e.changedTouches[0].clientX - vsx; vsx = null; if (Math.abs(dx) > 60) vMove(dx < 0 ? 1 : -1); });
+
+/* ---------------- notes ---------------- */
+function openNote(id){
+  $('#ovb').innerHTML = '<h2>Note for this photo</h2><div class="mut" style="font-size:13px">E.g. "use this for the cover", "remove the background person"</div>' +
+    '<textarea id="ntxt" maxlength="300">' + esc(S.notes[id] || '') + '</textarea>' +
+    '<div class="btns"><button id="nCancel">Cancel</button><button class="gold" id="nSave">Save note</button></div>';
+  $('#ovl').classList.remove('hidden'); setTimeout(() => $('#ntxt').focus(), 50);
+  $('#nCancel').onclick = () => $('#ovl').classList.add('hidden');
+  $('#nSave').onclick = () => {
+    const t = $('#ntxt').value.trim(); if (t) S.notes[id] = t; else delete S.notes[id];
+    $('#ovl').classList.add('hidden'); dirty(); updateTile(id); renderViewer();
+  };
+}
+
+/* ---------------- send ---------------- */
+function openSend(){
+  const secs = S.d.sections, total = cnt('pick'), m = cnt('maybe');
+  const over = secs.filter(x => cnt('pick', x.sid) > x.limit);
+  const rows = secs.map(x => { const p = cnt('pick', x.sid); return '<div class="sumr"><span>' + esc(multi() ? x.name : 'Album') + '</span><b style="' + (p > x.limit ? 'color:var(--bad)' : '') + '">' + p + ' / ' + x.limit + '</b></div>'; }).join('');
+  let body;
+  if (!total) body = '<h2>Nothing selected yet</h2><div class="mut">Add photos to your album first.</div><div class="btns" style="margin-top:18px"><button id="sx">OK</button></div>';
+  else if (over.length) body = '<h2>Too many photos</h2><div class="mut" style="margin-bottom:8px">Please remove some before sending:</div>' +
+    over.map(x => '<div class="sumr"><span>' + esc(x.name) + '</span><b style="color:var(--bad)">remove ' + (cnt('pick', x.sid) - x.limit) + '</b></div>').join('') +
+    '<div class="btns" style="margin-top:18px"><button id="sx">OK</button></div>';
+  else body = '<h2>Send your selection?</h2><div style="margin:10px 0">' + rows + '</div>' +
+    '<div class="mut" style="font-size:13.5px">' + (m ? m + ' photo(s) in Maybe will <b>not</b> be included.<br>' : '') +
+    'After sending you can\'t change it – contact ' + esc(studioName()) + ' if you need to.</div>' +
+    '<div class="btns" style="margin-top:18px"><button id="sx">Keep selecting</button><button class="gold" id="sGo">Send ✓</button></div>';
+  $('#ovb').innerHTML = body; $('#ovl').classList.remove('hidden');
+  $('#sx').onclick = () => $('#ovl').classList.add('hidden');
+  if ($('#sGo')) $('#sGo').onclick = async () => {
+    $('#sGo').disabled = true; $('#sGo').textContent = 'Sending…';
+    clearTimeout(S.saveT);
+    try { await api('clientSubmit', TOKEN, payload()); S.dirty = false; $('#ovl').classList.add('hidden'); S.d.submitted = true; showDone(); }
+    catch(e){ $('#sGo').disabled = false; $('#sGo').textContent = 'Send ✓'; toast(e.message, 6000); }
+  };
+}
+$('#send').onclick = openSend; $('#send2').onclick = openSend;
+
+function showDone(){
+  $('#app').classList.add('hidden'); $('#viewer').classList.add('hidden');
+  const total = cnt('pick');
+  const d = $('#done'); d.classList.remove('hidden');
+  const groups = S.d.sections.map(x => {
+    const ids = S.d.photos.filter(p => p.s === x.sid && S.st[p.id] === 'pick').map(p => p.id);
+    if (!ids.length) return '';
+    return (multi() ? '<h3>' + esc(x.name) + ' · ' + ids.length + '</h3>' : '') + '<div class="grid">' + ids.map(id => '<div class="t">' + img(id, 300, 'loading="lazy"') + '</div>').join('') + '</div>';
+  }).join('');
+  d.innerHTML = '<div class="in"><div style="color:var(--gold);letter-spacing:.14em;font-size:12px;text-transform:uppercase">' + esc(studioName()) + '</div>' +
+    '<h1>Thank you' + (S.d.name ? ', ' + esc(S.d.name) : '') + '!</h1>' +
+    '<div class="mut">Your ' + total + ' photos for <b style="color:var(--tx)">' + esc(S.d.project) + '</b> have been sent. We\'ll take it from here ✨</div>' + groups + '</div>';
+}
+
+/* ---------------- keyboard (desktop) ---------------- */
+document.addEventListener('keydown', e => {
+  if (!S.d || S.d.submitted) return;
+  if (/TEXTAREA|INPUT/.test(e.target.tagName)) return;
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); undo(); return; }
+  if (!$('#ovl').classList.contains('hidden')) return;
+  const vOpen = !$('#viewer').classList.contains('hidden');
+  if (vOpen) {
+    if (e.key === 'ArrowRight') vMove(1); else if (e.key === 'ArrowLeft') vMove(-1);
+    else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); vSet('pick'); }
+    else if ((e.key === 'm' || e.key === 'M') && S.d.maybe) vSet('maybe');
+    else if (e.key === 'x' || e.key === 'X') vSet('skip');
+    else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openNote(S.vlist[S.vi]); }
+    else if (e.key === 'Escape') closeViewer();
+  } else if (S.sec && S.tab === 'swipe') {
+    if (e.key === 'ArrowRight') fling(front(), 'pick'); else if (e.key === 'ArrowLeft') fling(front(), 'skip'); else if (e.key === 'ArrowUp' && S.d.maybe) fling(front(), 'maybe');
+  } else if (e.key === 'Escape' && S.sec && multi()) goHome();
+});
+
+load();
+</script>
+</body>
+</html>
